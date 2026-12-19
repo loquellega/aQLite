@@ -7,7 +7,12 @@
   --sans:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
   --seguro-abajo:env(safe-area-inset-bottom,0px);
 }
-body.sala{--tinta:#ececec; --gris:#9a9a9a; --linea:#2a2a2a; --papel:#0b0b0b; --tarjeta:#171717}
+/* modo oscuro para la sala: bajo contraste, nada de blancos puros ni verdes brillantes en grandes áreas */
+body.sala{--verde:#8db800; --negro:#050505; --tinta:#a9a9a9; --gris:#686868; --linea:#1f1f1f; --papel:#0a0a0a; --tarjeta:#121212; color-scheme:dark}
+body.sala .barra .marca{color:#c4c4c4}
+body.sala img.mini-img{opacity:.75}
+body.sala .hoja{box-shadow:0 -8px 30px rgba(0,0,0,.6)}
+body.sala .aviso{box-shadow:inset 0 0 0 1px #262626}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--papel);color:var(--tinta);font:400 16px/1.45 var(--sans);-webkit-text-size-adjust:100%}
 button,input,select{font:inherit;color:inherit}
@@ -20,7 +25,7 @@ a{color:inherit}
 .barra{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:8px 14px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--linea)}
 .barra .izq{font-size:14px;color:var(--gris)} .barra .izq a{text-decoration:none}
 .barra .marca{font:600 18px var(--sans);letter-spacing:.01em}
-.barra .der{justify-self:end}
+.barra .der{justify-self:end;display:flex;gap:6px}
 .mini{background:none;border:1px solid var(--tinta);border-radius:999px;padding:3px 11px;font-size:14px}
 .mini.on{background:var(--negro);color:var(--verde);border-color:var(--negro)}
 .banda{background:var(--negro);color:var(--verde);font:700 12px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;
@@ -58,7 +63,7 @@ body.funcion .ayuda-funcion.ver{display:block}
 .transporte{display:flex;gap:10px;align-items:stretch;margin-top:10px}
 .go{flex:0 0 38%;min-height:64px;border:0;border-radius:999px;background:var(--negro);color:var(--verde);
   font:700 28px var(--mono);letter-spacing:.2em}
-body.sala .go{background:var(--verde);color:#000}
+body.sala .go{background:#121212;color:var(--verde);box-shadow:inset 0 0 0 1px #2e2e2e}
 .go:active{transform:scale(.98)}
 .trans-der{flex:1;display:flex;flex-wrap:wrap;gap:6px;align-content:center}
 .pildora{background:transparent;border:1px solid var(--tinta);border-radius:999px;padding:6px 13px;font-size:14px;line-height:1.2}
@@ -157,3 +162,5 @@ body.sala .hoja .rango input{accent-color:var(--verde)}
   background:var(--negro);color:var(--verde);font:700 12px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:9px 14px;border-radius:999px;
   max-width:92vw;text-align:center;transition:opacity .25s,transform .25s}
 .aviso.ver{opacity:1;transform:translate(-50%,0)}
+/* en oscuro la vista previa se atenúa para no deslumbrar; en función se ve completa */
+body.sala:not(.funcion) .motor-raiz{opacity:.6}

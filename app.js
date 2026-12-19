@@ -8,7 +8,7 @@
 */
 (function () {
   'use strict';
-  const VERSION = 'v0.3';
+  const VERSION = 'v0.4';
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
   const uid = () => Math.random().toString(36).slice(2, 9);
@@ -51,7 +51,8 @@
   }
   function leer() { try { const s = JSON.parse(localStorage.getItem(CLAVE)); return s && s.formato === 'aqlite/1' ? s : null; } catch (e) { return null; } }
   let show = leer() || showNuevo();
-  let pref = { sala: false, ayuda: true };
+  // si nunca se eligió, sigue la preferencia del sistema (oscuro de noche en muchos teléfonos)
+  let pref = { sala: !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches), ayuda: true };
   try { Object.assign(pref, JSON.parse(localStorage.getItem(CLAVE_PREF)) || {}); } catch (e) {}
 
   const lib = new Map();         // id → { id, nombre, tipo, blob, dur, tam, url }
@@ -638,7 +639,10 @@
   // ---------- ajustes ----------
   function aplicarPref() {
     document.body.classList.toggle('sala', !!pref.sala);
-    const mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.content = pref.sala ? '#0b0b0b' : '#ffffff';
+    document.documentElement.style.background = pref.sala ? '#0a0a0a' : '#ffffff';
+    const mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.content = pref.sala ? '#0a0a0a' : '#ffffff';
+    const b = $('#bTema'); if (b) b.textContent = pref.sala ? 'claro' : 'oscuro';
+    const c = $('#aSala'); if (c) c.checked = !!pref.sala;
   }
   function renderAjustes() {
     $('#aNombre').value = show.nombre || '';
@@ -819,6 +823,7 @@
   $('#pNombre').addEventListener('input', e => { show.patron.nombre = e.target.value; guardar(); if (patronOn) enviarPatron(); });
   $('#pModo').addEventListener('change', e => { show.patron.modo = e.target.value; guardar(); if (patronOn) enviarPatron(); });
   $('#bSalida').addEventListener('click', abrirSalida);
+  $('#bTema').addEventListener('click', () => { pref.sala = !pref.sala; guardarPref(); aplicarPref(); });
 
   $$('.pestanas button').forEach(b => b.addEventListener('click', () => {
     pestana = b.dataset.p;
