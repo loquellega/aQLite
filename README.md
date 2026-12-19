@@ -8,7 +8,7 @@ aQLite es una lista de cues de audio y video con mapeo sencillo que funciona en 
 
 **Usar en línea:** https://loquellega.github.io/aQLite/
 
-Versión **v0.6**.
+Versión **v0.7**.
 
 ## Descargar e instalar
 
@@ -35,6 +35,31 @@ Versión **v0.6**.
 - **Sin internet y sin servidor:** los archivos se guardan en el navegador (IndexedDB) y nunca se suben. Se instala como app en la pantalla de inicio.
 - **Ejemplo incluido:** carta de mapeo, imágenes, un pulso sonoro y un video generados en la misma app para probar de inmediato.
 - Exporta e importa el show como `.aqlite.json`; al importarlo en otro aparato, los cues buscan sus archivos por nombre.
+
+## Para qué sirve
+
+aQLite es primero un juguete para aprender: armar una lista de cues, disparar con GO, probar fundidos, encadenar secuencias y mapear superficies sobre un proyector, todo desde el teléfono.
+
+- **Aprender y enseñar** la lógica de una función multimedia en talleres y clases.
+- **Bocetar y ensayar:** probar una idea de proyección en el espacio real antes de montarla con el equipo definitivo.
+- **Funciones pequeñas:** lecturas dramatizadas, piezas cortas de danza o teatro, presentaciones, instalaciones breves y muestras de proceso.
+
+**No está pensada para** producciones grandes, varios proyectores con imágenes distintas, sincronía con las consolas de luces o sonido de la sala, ni funciones largas que no admiten fallas. Para eso hace falta un servidor de medios profesional.
+
+### En una función pequeña
+
+- Un **aparato dedicado** solo a la función, con la app instalada en la pantalla de inicio.
+- **Conectado a la corriente** y por **cable HDMI**; el cable es más estable que AirPlay.
+- **No molestar** activado y sin notificaciones; con cable puedes usar el modo avión para que ninguna llamada interrumpa.
+- **Brillo fijo** y el teléfono en horizontal antes de entrar en función.
+- **Archivos ligeros:** video H.264 (.mp4) a 720p, cargados desde antes; nada se descarga durante la función.
+- **Patrón de prueba** para alinear el proyector antes de abrir sala.
+- **Ensayo completo** con el mismo aparato, los mismos archivos y el mismo proyector.
+- **Respaldo:** exporta el show y guarda tus archivos en otro aparato, listo para tomar el relevo.
+
+### Aviso
+
+aQLite es una herramienta experimental en proceso de creación. Se ofrece gratis y tal como está, sin garantía de ningún tipo. Úsala bajo tu propio riesgo: ni el autor ni Espacio Resonancias se hacen responsables de fallas, pérdidas de archivos o contratiempos durante un ensayo o una función. Ensaya siempre antes y ten un plan B.
 
 ## Cómo se usa
 
@@ -91,6 +116,8 @@ Para correrla en local: `python3 -m http.server` dentro de la carpeta y abre `ht
 | ![](docs/capturas/07-escritorio-sala.png) | ![](docs/capturas/08-salida-mapeada.png) | ![](docs/capturas/09-patron.png) |
 | ![](docs/capturas/10-fundido-nivel.png) | ![](docs/capturas/11-oscuro.png) | ![](docs/capturas/12-oscuro-editor.png) |
 | Fundido a nivel / Fade to a level | Interfaz oscura / Dark interface | Editor en oscuro / Dark editor |
+| ![](docs/capturas/13-usos-y-aviso.png) | | |
+| Usos y aviso en ajustes / Uses and disclaimer in settings | | |
 | Escritorio en oscuro / Desktop, dark | Ventana de salida mapeada / Mapped output window | Patrón de prueba / Test pattern |
 
 ---
@@ -99,9 +126,13 @@ Para correrla en local: `python3 -m http.server` dentro de la carpeta y abre `ht
 
 aQLite is an audio and video cue list with simple projection mapping that runs in a phone's browser. It is a lightweight edition of [aurigaQ](https://github.com/loquellega/aurigaq), made as a gift for the Espacio Resonancias community: a tool to play with and learn how a sequence of cues, fades and surfaces comes together on a projector. It is the result of more than a decade and a half of research in multimedia for the performing arts.
 
-**Use it online:** https://loquellega.github.io/aQLite/ · Version **v0.6**.
+**Use it online:** https://loquellega.github.io/aQLite/ · Version **v0.7**.
 
 **What it does:** video, image, audio and fade cues (fade audio, fade video, fade all, each with its own duration, to zero or to a level such as 30 %); a named test pattern for the whole output or for each surface; light or low-contrast dark interface for working in the dark with a big GO button; fade in and out for picture and sound; auto-follow (with the next cue, or when this one ends, with a wait time); four-corner mapping for up to four surfaces; a full-screen show mode on the phone (tap for GO, two fingers to fade everything, long press to go back); an output window on a computer; works offline with no server, files stay in the browser; a built-in example; show export and import as `.aqlite.json`, relinking files by name.
+
+**What it is for.** Playing and learning first: teaching the logic of a multimedia show in workshops, sketching and rehearsing projection ideas in the real space, and small shows (staged readings, short dance or theatre pieces, presentations, brief installations). It is not meant for large productions, multiple projectors with different images, sync with the venue's lighting or sound desks, or long shows that cannot afford a failure; those need a professional media server. For a small show: a dedicated device with the app installed, on mains power and HDMI cable, Do Not Disturb on (airplane mode works with a cable), fixed brightness, light H.264 720p files loaded in advance, the test pattern before the house opens, a full rehearsal with the same gear, and a backup on another device.
+
+**Disclaimer.** aQLite is an experimental tool, still being made. It is offered free and as is, without warranty of any kind. Use it at your own risk: neither the author nor Espacio Resonancias are liable for failures, lost files or mishaps during a rehearsal or a show. Always rehearse first and keep a plan B.
 
 **Download and install.** Open https://loquellega.github.io/aQLite/ on your phone and add it to the home screen (Safari: Share → Add to Home Screen). To host it yourself, run `python3 herramientas/empaquetar.py https://your-domain.com/aqlite/` and upload the resulting folder (HTTPS required).
 

@@ -8,7 +8,7 @@
 */
 (function () {
   'use strict';
-  const VERSION = 'v0.6';
+  const VERSION = 'v0.7';
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
   const uid = () => Math.random().toString(36).slice(2, 9);

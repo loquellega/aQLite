@@ -164,3 +164,13 @@ body.sala .hoja .rango input{accent-color:var(--verde)}
 .aviso.ver{opacity:1;transform:translate(-50%,0)}
 /* en oscuro la vista previa se atenúa para no deslumbrar; en función se ve completa */
 body.sala:not(.funcion) .motor-raiz{opacity:.6}
+
+/* secciones plegables de ajustes */
+.plegable summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.plegable summary::-webkit-details-marker{display:none}
+.plegable summary::after{content:"+";font:700 18px var(--mono);color:var(--gris)}
+.plegable[open] summary::after{content:"–"}
+.plegable summary .rotulo{margin:0}
+.plegable ul{margin:6px 0;padding-left:20px}
+.plegable li{margin:5px 0}
+.aviso-legal{border-left:4px solid var(--verde)}
