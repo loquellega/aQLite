@@ -8,7 +8,7 @@
 */
 (function () {
   'use strict';
-  const VERSION = 'v0.5';
+  const VERSION = 'v0.6';
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
   const uid = () => Math.random().toString(36).slice(2, 9);
@@ -969,6 +969,26 @@
     else if (e.key === 'p' || e.key === 'P') { despertar(); alternarPausa(); }
   });
 
+  // ---------- instalar como app ----------
+  let promptInstalar = null;
+  const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const instalada = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  function renderInstalar() {
+    const ya = instalada();
+    $('#instalada').hidden = !ya;
+    $('#bInstalar').hidden = ya || !promptInstalar;
+    $('#instalarIOS').hidden = ya || !esIOS;
+    $('#instalarTexto').hidden = ya;
+  }
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptInstalar = e; renderInstalar(); });
+  addEventListener('appinstalled', () => { promptInstalar = null; aviso('aQLite quedó instalada'); renderInstalar(); });
+  $('#bInstalar').addEventListener('click', async () => {
+    if (!promptInstalar) return;
+    promptInstalar.prompt();
+    try { await promptInstalar.userChoice; } catch (e) {}
+    promptInstalar = null; renderInstalar();
+  });
+
   addEventListener('beforeunload', e => { if (corriendo.size) { e.preventDefault(); e.returnValue = ''; } });
 
   // ---------- arranque ----------
@@ -986,6 +1006,7 @@
     try { siguiente = Math.max(0, Math.min(show.cues.length, +sessionStorage.getItem('aqlite.siguiente') || 0)); } catch (e) { siguiente = 0; }
     listo = true;
     todo();
+    renderInstalar();
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   }
   window.__aqlite = { get show() { return show; }, lib, go, detenerTodo, motor, version: VERSION };

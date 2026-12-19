@@ -15,11 +15,29 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="aQLite">
-<meta name="description" content="aQLite: lista de cues de audio y video con mapeo sencillo, en el navegador del teléfono. Edición para Espacio Resonancias.">
+<meta name="description" content="aQLite: cues de audio y video, fundidos y mapeo en tu teléfono. Gratis, software libre y sin internet. Edición para Espacio Resonancias.">
 <title>aQLite · Resonancias</title>
+<!-- tarjeta para compartir: herramientas/empaquetar.py cambia esta URL por la de tu hosting -->
+<link rel="canonical" href="https://loquellega.github.io/aQLite/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Espacio Resonancias">
+<meta property="og:title" content="aQLite · cues, fundidos y mapeo en tu teléfono">
+<meta property="og:description" content="Una herramienta gratuita de Espacio Resonancias para armar secuencias de audio y video sobre un videoproyector desde el navegador del teléfono.">
+<meta property="og:url" content="https://loquellega.github.io/aQLite/">
+<meta property="og:image" content="https://loquellega.github.io/aQLite/tarjeta-redes.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="aQLite: cues de audio y video, fundidos y mapeo en tu teléfono">
+<meta property="og:locale" content="es_MX">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="aQLite · cues, fundidos y mapeo en tu teléfono">
+<meta name="twitter:description" content="Gratis, software libre y sin internet. Edición para Espacio Resonancias.">
+<meta name="twitter:image" content="https://loquellega.github.io/aQLite/tarjeta-redes.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icono-192.png">
-<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="iconos/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="iconos/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="iconos/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&display=swap" rel="stylesheet">
@@ -133,6 +151,13 @@
         <button type="button" class="pildora" data-accion="ejemplo">cargar ejemplo</button>
         <button type="button" class="pildora" id="bNuevo">show nuevo</button>
         <button type="button" class="pildora" id="bLimpiar">borrar medios sin usar</button>
+      </div>
+      <div class="tarjeta" id="tInstalar">
+        <p class="rotulo">// instalar</p>
+        <p id="instalarTexto">Instálala en la pantalla de inicio: abre sin barras del navegador, sin internet y la pantalla no se apaga en función.</p>
+        <button type="button" class="pildora negra" id="bInstalar" hidden>instalar aQLite</button>
+        <p class="nota" id="instalarIOS" hidden>En iPhone o iPad: abre esta página en Safari, toca <b>Compartir</b> (el cuadro con la flecha) y elige <b>Agregar a pantalla de inicio</b>.</p>
+        <p class="nota" id="instalada" hidden>Ya está instalada en este aparato.</p>
       </div>
       <div class="tarjeta">
         <p class="rotulo">// cómo se usa</p>

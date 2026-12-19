@@ -8,7 +8,17 @@ aQLite es una lista de cues de audio y video con mapeo sencillo que funciona en 
 
 **Usar en línea:** https://loquellega.github.io/aQLite/
 
-Versión **v0.5**.
+Versión **v0.6**.
+
+## Descargar e instalar
+
+- **Usarla en línea:** abre https://loquellega.github.io/aQLite/ en el teléfono.
+- **Instalarla en el teléfono:** en Android o Chrome, *ajustes → instalar aQLite*. En iPhone o iPad, ábrela en Safari, toca **Compartir** y elige **Agregar a pantalla de inicio**. Ya instalada abre sin barras del navegador y sin internet.
+- **Descargar el código:** [aQLite (zip)](https://github.com/loquellega/aQLite/archive/refs/heads/main.zip).
+- **Subirla a tu propio hosting:** con Python 3 y Pillow, corre `python3 herramientas/empaquetar.py https://tu-dominio.com/aqlite/`. Se crea `aqlite-vX.zip` con la carpeta lista para subir por FTP; la tarjeta para compartir ya lleva tu dirección. El hosting debe tener HTTPS. Incluye un `.htaccess` para Apache.
+- **Íconos y tarjeta para redes:** `python3 herramientas/generar-imagenes.py` los vuelve a dibujar (carpeta `iconos/` y `tarjeta-redes.png`).
+
+![Tarjeta para compartir](tarjeta-redes.png)
 
 ## Qué hace
 
@@ -57,7 +67,10 @@ Recomendaciones para la función: video H.264 a 720p o 1080p, no más de dos vid
 | `index.html`, `app.js`, `estilo.css` | interfaz: lista, medios, mapeo y ajustes |
 | `motor.js` | motor de salida, el mismo en el teléfono y en la ventana de salida |
 | `salida.html` | ventana de salida para el proyector |
-| `sw.js`, `manifest.webmanifest` | app instalable y sin conexión |
+| `sw.js`, `manifest.webmanifest`, `iconos/` | app instalable y sin conexión |
+| `tarjeta-redes.png` | imagen para compartir en redes (1200 × 630) |
+| `herramientas/` | generar íconos y tarjeta; empaquetar para tu hosting |
+| `.htaccess` | ajustes para hostings Apache |
 
 Para correrla en local: `python3 -m http.server` dentro de la carpeta y abre `http://localhost:8000`.
 
@@ -86,9 +99,11 @@ Para correrla en local: `python3 -m http.server` dentro de la carpeta y abre `ht
 
 aQLite is an audio and video cue list with simple projection mapping that runs in a phone's browser. It is a lightweight edition of [aurigaQ](https://github.com/loquellega/aurigaq), made as a gift for the Espacio Resonancias community: a tool to play with and learn how a sequence of cues, fades and surfaces comes together on a projector. It is the result of more than a decade and a half of research in multimedia for the performing arts.
 
-**Use it online:** https://loquellega.github.io/aQLite/ · Version **v0.5**.
+**Use it online:** https://loquellega.github.io/aQLite/ · Version **v0.6**.
 
 **What it does:** video, image, audio and fade cues (fade audio, fade video, fade all, each with its own duration, to zero or to a level such as 30 %); a named test pattern for the whole output or for each surface; light or low-contrast dark interface for working in the dark with a big GO button; fade in and out for picture and sound; auto-follow (with the next cue, or when this one ends, with a wait time); four-corner mapping for up to four surfaces; a full-screen show mode on the phone (tap for GO, two fingers to fade everything, long press to go back); an output window on a computer; works offline with no server, files stay in the browser; a built-in example; show export and import as `.aqlite.json`, relinking files by name.
+
+**Download and install.** Open https://loquellega.github.io/aQLite/ on your phone and add it to the home screen (Safari: Share → Add to Home Screen). To host it yourself, run `python3 herramientas/empaquetar.py https://your-domain.com/aqlite/` and upload the resulting folder (HTTPS required).
 
 **How to use it.** On a phone: add your files in *medios*, build the list in *cues*, connect the phone to the projector (HDMI adapter or AirPlay mirroring), turn it landscape and press *función*. Install it on the home screen to hide the browser bars. On a computer: press *salida ↗*, click the new window to enable audio and video, drag it to the projector and press F for full screen. Space is GO, Esc stops everything (twice cuts with no fade), ↑ ↓ choose the next cue, P pauses.
 
