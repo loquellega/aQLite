@@ -8,7 +8,7 @@ aQLite es una lista de cues de audio y video con mapeo sencillo que funciona en 
 
 **Usar en línea:** https://loquellega.github.io/aQLite/
 
-Versión **v0.4**.
+Versión **v0.5**.
 
 ## Qué hace
 
@@ -39,6 +39,18 @@ Versión **v0.4**.
 ## Cómo está hecho
 
 Lo más importante es que no se trabe. Por eso no hay bucle de dibujo: los videos e imágenes son elementos del navegador, deformados con una sola transformación CSS (`matrix3d`) por superficie, y el compositor del sistema hace el trabajo. Los fundidos son transiciones CSS y rampas de WebAudio. Cada superficie tiene una sola capa visible, el siguiente cue se precarga, y los elementos de video y audio se reciclan en un grupo pequeño que se desbloquea con el primer toque para que los cues automáticos suenen también en iPhone.
+
+Además, para que una función pequeña corra sin contratiempos:
+
+- **Precarga en cadena:** se prepara el siguiente cue y, si ese dispara otro solo, también el que sigue. Las imágenes se decodifican antes del GO.
+- **Fotos reducidas al importar:** una foto de 12 MP ocuparía unos 48 MB de memoria al mostrarse; se guarda a lo que necesita la salida (1920 px aprox.). Los videos de más de 1080p se marcan en *medios*.
+- **Protección contra doble GO:** dos toques en menos de 0.3 s cuentan como uno.
+- **Si la página se recarga** a media función, regresa al mismo cue; si hay algo sonando, el navegador pregunta antes de cerrar.
+- **iPhone en silencio:** en iOS 17 o posterior, el sonido sale aunque el interruptor de silencio esté activado.
+- **Abre sin esperar al wifi:** la app sale de la copia guardada y se actualiza en segundo plano.
+- **Sin acumulación:** en una prueba de 12 vueltas seguidas a la lista, nunca hubo más de un video, un audio y una imagen en memoria, y la memoria de la app se mantuvo en 2 a 5 MB.
+
+Recomendaciones para la función: video H.264 a 720p o 1080p, no más de dos videos a la vez por superficie (durante un fundido), pantalla del teléfono con brillo fijo y la app instalada en la pantalla de inicio.
 
 | Archivo | Qué es |
 |---|---|
@@ -74,13 +86,13 @@ Para correrla en local: `python3 -m http.server` dentro de la carpeta y abre `ht
 
 aQLite is an audio and video cue list with simple projection mapping that runs in a phone's browser. It is a lightweight edition of [aurigaQ](https://github.com/loquellega/aurigaq), made as a gift for the Espacio Resonancias community: a tool to play with and learn how a sequence of cues, fades and surfaces comes together on a projector. It is the result of more than a decade and a half of research in multimedia for the performing arts.
 
-**Use it online:** https://loquellega.github.io/aQLite/ · Version **v0.4**.
+**Use it online:** https://loquellega.github.io/aQLite/ · Version **v0.5**.
 
 **What it does:** video, image, audio and fade cues (fade audio, fade video, fade all, each with its own duration, to zero or to a level such as 30 %); a named test pattern for the whole output or for each surface; light or low-contrast dark interface for working in the dark with a big GO button; fade in and out for picture and sound; auto-follow (with the next cue, or when this one ends, with a wait time); four-corner mapping for up to four surfaces; a full-screen show mode on the phone (tap for GO, two fingers to fade everything, long press to go back); an output window on a computer; works offline with no server, files stay in the browser; a built-in example; show export and import as `.aqlite.json`, relinking files by name.
 
 **How to use it.** On a phone: add your files in *medios*, build the list in *cues*, connect the phone to the projector (HDMI adapter or AirPlay mirroring), turn it landscape and press *función*. Install it on the home screen to hide the browser bars. On a computer: press *salida ↗*, click the new window to enable audio and video, drag it to the projector and press F for full screen. Space is GO, Esc stops everything (twice cuts with no fade), ↑ ↓ choose the next cue, P pauses.
 
-**How it is built.** Stability first: there is no render loop. Videos and images are browser elements warped by one CSS `matrix3d` transform per surface, so the system compositor does the work. Fades are CSS transitions and WebAudio ramps. Each surface keeps one visible layer, the next cue is preloaded, and media elements are recycled from a small pool unlocked by the first tap so auto-follow cues also play sound on iPhone.
+**How it is built.** Stability first: chained preloading, images decoded before GO and downscaled on import, double-GO protection, resume after reload, sound even with the iPhone silent switch (iOS 17+), offline-first launch. there is no render loop. Videos and images are browser elements warped by one CSS `matrix3d` transform per surface, so the system compositor does the work. Fades are CSS transitions and WebAudio ramps. Each surface keeps one visible layer, the next cue is preloaded, and media elements are recycled from a small pool unlocked by the first tap so auto-follow cues also play sound on iPhone.
 
 ## Licencia / License
 

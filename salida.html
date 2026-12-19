@@ -39,9 +39,7 @@
   'use strict';
   const canal = new BroadcastChannel('aqlite');
   const enviar = m => { m.de = 'salida'; try { canal.postMessage(m); } catch (e) {} };
-  const motor = new AQLMotor(document.getElementById('raiz'), {
-    on: m => { if (m.t !== 'caja') enviar(m); }
-  });
+  const motor = new AQLMotor(document.getElementById('raiz'), { on: () => {} });
   let ultimo = performance.now();
   canal.onmessage = ev => {
     const m = ev.data;

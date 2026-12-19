@@ -165,6 +165,8 @@
 
     // llamar dentro de un toque o clic: despierta el audio y bendice un grupo de elementos
     desbloquear() {
+      // iPhone (iOS 17+): reproducir aunque el interruptor de silencio esté activado
+      try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
       const ctx = this.audio();
       if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
       if (this._desbloqueado) return;
@@ -315,14 +317,15 @@
       }
       if ('guias' in m) this.guias = m.guias || { on: false };
       this.dibujarGuias();
-      if (this.pat && this.pat.on) this.patron();
+      const clave = this.W + 'x' + this.H + ':' + this.orden.join(',');
+      if (this.pat && this.pat.on && clave !== this._clavePatron) this.patron();
       this.escala();
     }
 
     dibujarGuias() {
       const g = this.capaGuias;
       g.classList.toggle('on', !!this.guias.on);
-      if (!this.guias.on) { g.innerHTML = ''; return; }
+      if (!this.guias.on) { if (g.firstChild) g.innerHTML = ''; return; }
       g.setAttribute('viewBox', '0 0 ' + this.W + ' ' + this.H);
       let h = '';
       for (const id of this.orden) {
@@ -349,6 +352,7 @@
         el.decoding = 'async';
         el.className = 'aql-capa';
         el.src = md.url;
+        if (el.decode) el.decode().catch(() => {}); // decodifica antes del GO, fuera del fundido
         return { el, tipo: 'imagen' };
       }
       const e = this.tomarElem(cue.tipo);
@@ -496,6 +500,7 @@
       if (m) this.pat = { on: !!m.on, nombre: m.nombre || '', modo: m.modo || 'salida' };
       const p = this.pat || { on: false };
       this.escenario.querySelectorAll('.aql-patron').forEach(n => n.remove());
+      this._clavePatron = this.W + 'x' + this.H + ':' + this.orden.join(',');
       if (!p.on) return;
       const hacer = (num) => {
         const d = document.createElement('div');

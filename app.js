@@ -8,7 +8,7 @@
 */
 (function () {
   'use strict';
-  const VERSION = 'v0.4';
+  const VERSION = 'v0.5';
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
   const uid = () => Math.random().toString(36).slice(2, 9);
@@ -39,7 +39,7 @@
         t.onabort = () => mal(t.error);
       });
     },
-    poner(o) { return this.tx('readwrite', s => s.put({ id: o.id, nombre: o.nombre, tipo: o.tipo, blob: o.blob, dur: o.dur, tam: o.tam })); },
+    poner(o) { return this.tx('readwrite', s => s.put({ id: o.id, nombre: o.nombre, tipo: o.tipo, blob: o.blob, dur: o.dur, tam: o.tam, w: o.w || 0, h: o.h || 0 })); },
     todos() { return this.tx('readonly', s => s.getAll()); },
     borrar(id) { return this.tx('readwrite', s => s.delete(id)); }
   };
@@ -218,7 +218,11 @@
 
   function paraMotor(c) { return JSON.parse(JSON.stringify(c)); }
 
+  let ultimoGo = 0;
   function go() {
+    const ahora = performance.now();
+    if (ahora - ultimoGo < 300) return; // protección contra doble toque accidental
+    ultimoGo = ahora;
     despertar();
     if (pausado) { alternarPausa(); return; }
     if (patronOn) { alternarPatron(false); aviso('Patrón oculto · el siguiente GO dispara el cue'); return; }
@@ -244,10 +248,19 @@
     disparar(nx);
     render(); precargarSiguiente(); seguirVisible();
   }
+  // precarga el siguiente cue y, si ese dispara otro solo, también el que viene (el motor guarda dos)
   function precargarSiguiente() {
-    const c = show.cues[siguiente];
-    if (c && c.tipo !== 'fundido' && lib.has(c.medio)) enviar({ t: 'precargar', cue: paraMotor(c) });
+    guardarPosicion();
+    let n = 0;
+    for (let i = siguiente; i < show.cues.length && n < 2; i++) {
+      const c = show.cues[i];
+      if (c.tipo !== 'fundido' && lib.has(c.medio)) { enviar({ t: 'precargar', cue: paraMotor(c) }); n++; }
+      if (c.seguir === 'no' && i > siguiente) break;
+      if (c.seguir === 'no' && n) break;
+    }
   }
+  // si la página se recarga a media función, regresa al mismo cue
+  function guardarPosicion() { try { sessionStorage.setItem('aqlite.siguiente', String(siguiente)); } catch (e) {} }
   function detenerTodo() {
     despertar();
     cancelarTimers();
@@ -323,18 +336,24 @@
       '<button type="button" class="ed" aria-label="editar cue ' + esc(numero(c, i)) + '">✎</button>' +
       '<span class="barra-prog"><i></i></span></li>').join('');
     $('#cuesVacio').style.display = show.cues.length ? 'none' : '';
+    filas = new Map();
+    for (const li of ol.children) filas.set(li.dataset.id, { li, barra: li.querySelector('.barra-prog i'), vivo: false, w: '' });
+    habiaProgreso = true;
   }
+  let filas = new Map(), habiaProgreso = false;
   function actualizarProgreso() {
+    if (!corriendo.size && !habiaProgreso) return;
+    habiaProgreso = corriendo.size > 0;
     const por = new Map();
     for (const r of corriendo.values()) {
       let k = r.dur > 0 ? (r.t / r.dur) : (r.saliendo ? 1 : 0);
       if (r.loop && r.dur > 0) k = (r.t % r.dur) / r.dur;
       por.set(r.cueId, Math.max(por.get(r.cueId) || 0, Math.min(1, k)));
     }
-    for (const li of $$('#listaCues .cue')) {
-      const k = por.get(li.dataset.id);
-      li.classList.toggle('vivo', k != null);
-      li.querySelector('.barra-prog i').style.width = k != null ? (Math.max(0.02, k) * 100).toFixed(1) + '%' : '0';
+    for (const [id, f] of filas) {
+      const k = por.get(id), w = k != null ? (Math.max(0.02, k) * 100).toFixed(1) + '%' : '0';
+      if (f.vivo !== (k != null)) { f.vivo = k != null; f.li.classList.toggle('vivo', f.vivo); }
+      if (f.w !== w) { f.w = w; f.barra.style.width = w; }
     }
   }
   function renderSig() {
@@ -374,7 +393,8 @@
     if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(e)) return 'imagen';
     return null;
   }
-  function duracion(blob, tipo) {
+  function duracion(blob, tipo, info) {
+    info = info || {};
     if (tipo === 'imagen') return Promise.resolve(0);
     return new Promise(ok => {
       const el = document.createElement(tipo === 'audio' ? 'audio' : 'video');
@@ -382,11 +402,27 @@
       let hecho = false;
       const fin = d => { if (hecho) return; hecho = true; el.removeAttribute('src'); try { el.load(); } catch (e) {} URL.revokeObjectURL(url); ok(isFinite(d) ? d : 0); };
       el.preload = 'metadata'; el.muted = true;
-      el.onloadedmetadata = () => fin(el.duration);
+      el.onloadedmetadata = () => { info.w = el.videoWidth || 0; info.h = el.videoHeight || 0; fin(el.duration); };
       el.onerror = () => fin(0);
       setTimeout(() => fin(0), 5000);
       el.src = url;
     });
+  }
+  // una foto de 12 MP ocupa ~48 MB de memoria al mostrarse: se reduce a lo que la salida necesita
+  async function reducirImagen(f) {
+    if (!window.createImageBitmap || /gif|svg/.test(f.type)) return f;
+    try {
+      const bmp = await createImageBitmap(f);
+      const k = Math.min(1, Math.max(1920 / bmp.width, 1080 / bmp.height), 4096 / Math.max(bmp.width, bmp.height));
+      if (k >= 0.999) { if (bmp.close) bmp.close(); return f; }
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, c.width, c.height);
+      if (bmp.close) bmp.close();
+      const tipo = f.type === 'image/png' ? 'image/png' : 'image/jpeg';
+      const b = await new Promise(ok => c.toBlob(ok, tipo, 0.9));
+      return b && b.size < f.size ? new File([b], f.name, { type: tipo }) : f;
+    } catch (e) { return f; }
   }
   async function agregarArchivos(files, paraCue) {
     let n = 0, ultimo = null;
@@ -394,7 +430,9 @@
     for (const f of files) {
       const tipo = tipoDe(f);
       if (!tipo) { aviso('No reconozco el archivo ' + f.name); continue; }
-      const m = { id: uid(), nombre: f.name, tipo, blob: f, tam: f.size, dur: await duracion(f, tipo) };
+      const blob = tipo === 'imagen' ? await reducirImagen(f) : f;
+      const info = {};
+      const m = { id: uid(), nombre: f.name, tipo, blob, tam: blob.size, dur: await duracion(blob, tipo, info), w: info.w || 0, h: info.h || 0 };
       lib.set(m.id, m); enviarMedio(m); n++; ultimo = m;
       if (!dbFalla) { try { await DB.poner(m); } catch (e) { dbFalla = true; aviso('No hay espacio para guardar: el archivo solo dura esta sesión'); } }
     }
@@ -436,7 +474,7 @@
       let vista = '<span class="tipo">' + NOMBRE_TIPO[m.tipo] + '</span>';
       if (m.tipo === 'imagen') { if (!m.url) m.url = URL.createObjectURL(m.blob); vista = '<img class="mini-img" alt="" src="' + m.url + '">'; }
       return '<li class="medio" data-id="' + m.id + '">' + vista +
-        '<span><div class="nom">' + esc(m.nombre) + '</div><div class="det">' + NOMBRE_TIPO[m.tipo] + (m.dur ? ' · ' + mmss(m.dur) : '') + ' · ' + mb(m.tam || m.blob.size) + (usados.has(m.id) ? '' : ' · sin usar') + '</div></span>' +
+        '<span><div class="nom">' + esc(m.nombre) + '</div><div class="det">' + NOMBRE_TIPO[m.tipo] + (m.dur ? ' · ' + mmss(m.dur) : '') + ' · ' + mb(m.tam || m.blob.size) + (m.w ? ' · ' + m.w + '×' + m.h : '') + (m.w * m.h > 2073600 ? ' · <span style="color:#d23c1e">más de 1080p: puede trabarse en teléfono</span>' : '') + (usados.has(m.id) ? '' : ' · sin usar') + '</div></span>' +
         '<span class="acc"><button type="button" data-cue="' + m.id + '">+ cue</button><button type="button" data-borrar="' + m.id + '" aria-label="borrar">×</button></span></li>';
     }).join('') : '<li class="nota">Todavía no hay archivos.</li>';
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { $('#espacio').textContent = 'usados ' + mb(e.usage || 0); }).catch(() => {});
@@ -634,7 +672,6 @@
   gestos.addEventListener('pointerup', e => finToque(e, false));
   gestos.addEventListener('pointercancel', e => finToque(e, true));
   gestos.addEventListener('contextmenu', e => e.preventDefault());
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && funcion && window.innerHeight < screen.height - 80) { /* se queda en función dentro de la ventana */ } });
 
   // ---------- ajustes ----------
   function aplicarPref() {
@@ -932,6 +969,8 @@
     else if (e.key === 'p' || e.key === 'P') { despertar(); alternarPausa(); }
   });
 
+  addEventListener('beforeunload', e => { if (corriendo.size) { e.preventDefault(); e.returnValue = ''; } });
+
   // ---------- arranque ----------
   async function iniciar() {
     aplicarPref();
@@ -944,7 +983,7 @@
       aviso('Este navegador no guarda archivos: tendrás que agregarlos en cada sesión');
     }
     reenlazar();
-    siguiente = 0;
+    try { siguiente = Math.max(0, Math.min(show.cues.length, +sessionStorage.getItem('aqlite.siguiente') || 0)); } catch (e) { siguiente = 0; }
     listo = true;
     todo();
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
