@@ -8,7 +8,7 @@
 */
 (function () {
   'use strict';
-  const VERSION = 'v0.2';
+  const VERSION = 'v0.3';
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
   const uid = () => Math.random().toString(36).slice(2, 9);
@@ -47,7 +47,7 @@
   // ---------- estado ----------
   function showNuevo() {
     return { formato: 'aqlite/1', nombre: 'Mi show', resolucion: [1280, 720], alto: 1,
-      superficies: [{ id: 1, esquinas: ESQ_DEF.map(p => p.slice()) }], cues: [], nombresMedios: {} };
+      superficies: [{ id: 1, esquinas: ESQ_DEF.map(p => p.slice()) }], cues: [], nombresMedios: {}, patron: { nombre: '', modo: 'salida' } };
   }
   function leer() { try { const s = JSON.parse(localStorage.getItem(CLAVE)); return s && s.formato === 'aqlite/1' ? s : null; } catch (e) { return null; } }
   let show = leer() || showNuevo();
@@ -59,6 +59,8 @@
   let siguiente = 0, runSeq = 0, pausado = false, funcion = false, listo = false;
   let supSel = show.superficies[0].id, esqSel = 0, pestana = 'cues', editId = null;
   let caja = { s: 1, tx: 0, ty: 0, W: 1280, H: 720 };
+  if (!show.patron) show.patron = { nombre: '', modo: 'salida' };
+  let patronOn = false;
   let ultimoAlto = 0, wake = null, dbFalla = false, cueParaArchivo = null;
 
   let guardarT = 0;
@@ -94,6 +96,15 @@
     motor.recibir(Object.assign({}, m, { guias: { on: false } }));
     if (remota) aSalida(Object.assign({}, m, { guias: { on: pestana === 'mapeo' && !funcion, sel: supSel } }));
   }
+  function enviarPatron() {
+    const m = { t: 'patron', on: patronOn, nombre: show.patron.nombre, modo: show.patron.modo };
+    motor.recibir(Object.assign({}, m));
+    if (remota) aSalida(Object.assign({}, m));
+  }
+  function alternarPatron(on) {
+    patronOn = on == null ? !patronOn : !!on;
+    enviarPatron(); renderBanda(); renderTransporte();
+  }
   function enviarMedio(m) {
     motor.recibir({ t: 'medio', id: m.id, tipo: m.tipo, blob: m.blob });
     if (remota) aSalida({ t: 'medio', id: m.id, tipo: m.tipo, blob: m.blob });
@@ -117,6 +128,7 @@
     if (reenviar || !era) {
       for (const m of lib.values()) aSalida({ t: 'medio', id: m.id, tipo: m.tipo, blob: m.blob });
       enviarConfig();
+      aSalida({ t: 'patron', on: patronOn, nombre: show.patron.nombre, modo: show.patron.modo });
       if (pausado) aSalida({ t: 'pausa', on: true });
       precargarSiguiente();
     }
@@ -183,7 +195,7 @@
     }
     const c = { id: uid(), n: '', nombre: '', tipo, medio: null, superficie: supSel || 1, ajuste: 'cubrir',
       fadeIn: tipo === 'audio' ? 1 : 0.5, fadeOut: 1, loop: false, sonido: true, volumen: 1, alTerminar: 'mantener',
-      objetivo: 'todo', dur: 2, seguir: 'no', espera: 0 };
+      objetivo: 'todo', dur: 2, nivel: 0, seguir: 'no', espera: 0 };
     if (tipo === 'fundido') c.nombre = 'Fundir todo';
     else {
       let m = medioId ? lib.get(medioId) : null;
@@ -208,6 +220,7 @@
   function go() {
     despertar();
     if (pausado) { alternarPausa(); return; }
+    if (patronOn) { alternarPatron(false); aviso('Patrón oculto · el siguiente GO dispara el cue'); return; }
     const c = show.cues[siguiente];
     if (!c) { aviso('Fin de la lista: elige un cue para seguir'); return; }
     siguiente++;
@@ -276,7 +289,7 @@
   function detalleCue(c) {
     const p = [];
     if (c.tipo === 'fundido') {
-      p.push('fundido de ' + (+c.dur || 0) + ' s');
+      p.push('fundido de ' + (+c.dur || 0) + ' s' + (+c.nivel ? ' a ' + (+c.nivel) + ' %' : ''));
       p.push(textoObjetivo(c.objetivo));
     } else {
       const m = lib.get(c.medio);
@@ -291,7 +304,7 @@
   function textoObjetivo(o) {
     if (!o || o === 'todo') return 'todo';
     if (o === 'video') return 'video e imagen';
-    if (o === 'audio') return 'audio (también el sonido de los videos)';
+    if (o === 'audio') return 'todo el audio';
     if (o.indexOf('sup:') === 0) return 'superficie ' + o.slice(4);
     if (o.indexOf('cue:') === 0) { const c = cuePorId(o.slice(4)); return c ? 'cue ' + numero(c) : 'cue borrado'; }
     return o;
@@ -331,12 +344,15 @@
     const p = ['aqlite', remota ? 'salida: ventana' + (salidaActiva ? '' : ' (sin activar)') : 'salida: esta pantalla'];
     p.push(corriendo.size + (corriendo.size === 1 ? ' activo' : ' activos'));
     if (pausado) p.push('en pausa');
+    if (patronOn) p.push('patrón');
     $('#banda').textContent = p.join(' · ').toUpperCase();
   }
   function renderTransporte() {
     $('#bPausa').textContent = pausado ? 'reanudar' : 'pausa';
     $('#bPausa').classList.toggle('on', pausado);
     $('#bSalida').classList.toggle('on', remota);
+    $('#bPatron').classList.toggle('on', patronOn);
+    $('#bPatron2').textContent = patronOn ? 'ocultar patrón' : 'mostrar patrón';
     $('#bSalida').textContent = remota ? 'salida ●' : 'salida ↗';
   }
   function actualizarVista() {
@@ -465,11 +481,14 @@
       h.push('<label class="campo"><span>Volumen</span><span class="rango"><input data-k="volumen" data-tipo="num" type="range" min="0" max="1" step="0.05" value="' + (c.volumen == null ? 1 : c.volumen) + '"><b id="volTxt">' + Math.round((c.volumen == null ? 1 : c.volumen) * 100) + '%</b></span></label>');
     }
     if (c.tipo === 'fundido') {
-      const objs = [['todo', 'todo'], ['video', 'video e imagen'], ['audio', 'audio (también el sonido de los videos)']]
+      const objs = [['todo', 'todo'], ['video', 'video e imagen'], ['audio', 'todo el audio']]
         .concat(show.superficies.length > 1 ? show.superficies.map(s => ['sup:' + s.id, 'superficie ' + s.id]) : [])
         .concat(show.cues.filter(x => x.tipo !== 'fundido').map(x => ['cue:' + x.id, 'cue ' + numero(x) + ' · ' + (x.nombre || '')]));
       h.push('<div class="fila2"><label class="campo"><span>Funde</span><select data-k="objetivo">' + opciones(objs, c.objetivo) + '</select></label>' +
         '<label class="campo"><span>Duración (s)</span><input data-k="dur" data-tipo="num" type="number" min="0" max="60" step="0.5" value="' + (+c.dur || 0) + '"></label></div>');
+      const nv = +c.nivel || 0;
+      h.push('<label class="campo"><span>Hasta el nivel</span><span class="rango"><input data-k="nivel" data-tipo="num" type="range" min="0" max="100" step="5" value="' + nv + '"><b id="nivTxt">' + nv + '%</b></span></label>');
+      h.push('<p class="nota" id="nivNota">' + (nv ? 'Baja (o sube) a ' + nv + ' % y el cue sigue vivo. Otro fundido a 100 % lo regresa.' : 'En 0 % se apaga y se detiene.') + '</p>');
     }
     h.push('<label class="campo"><span>Luego</span><select data-k="seguir">' +
       opciones([['no', 'espera el siguiente GO'], ['con', 'dispara el siguiente junto con este'], ['fin', 'dispara el siguiente al terminar']], c.seguir) + '</select></label>');
@@ -490,6 +509,7 @@
     if (k === 'medio') { const viejo = lib.get(c.medio), nuevo = lib.get(v); if (nuevo && (!c.nombre || (viejo && c.nombre === sinExt(viejo.nombre)))) c.nombre = sinExt(nuevo.nombre); }
     c[k] = v;
     if (k === 'volumen') { const t = $('#volTxt'); if (t) t.textContent = Math.round(v * 100) + '%'; }
+    if (k === 'nivel') { const t = $('#nivTxt'), n = $('#nivNota'); if (t) t.textContent = v + '%'; if (n) n.textContent = v ? 'Baja (o sube) a ' + v + ' % y el cue sigue vivo. Otro fundido a 100 % lo regresa.' : 'En 0 % se apaga y se detiene.'; }
     guardar(); renderLista(); renderSig(); actualizarProgreso();
     if (show.cues.indexOf(c) === siguiente && (k === 'medio' || k === 'loop' || k === 'sonido')) precargarSiguiente();
     if (e.type === 'change' && ['medio', 'loop', 'sonido', 'alTerminar', 'seguir', 'nombre'].includes(k)) renderEditor();
@@ -516,6 +536,8 @@
   // ---------- mapeo ----------
   function supActual() { return show.superficies.find(s => s.id === supSel) || show.superficies[0]; }
   function renderMapeo() {
+    $('#pNombre').value = show.patron.nombre || '';
+    $('#pModo').value = show.patron.modo || 'salida';
     if (!show.superficies.some(s => s.id === supSel)) supSel = show.superficies[0].id;
     $('#supChips').innerHTML = show.superficies.map(s => '<button type="button" data-sup="' + s.id + '"' + (s.id === supSel ? ' class="on"' : '') + '>superficie ' + s.id + '</button>').join('');
     $$('#esqBotones button').forEach(b => b.classList.toggle('on', +b.dataset.esq === esqSel));
@@ -581,7 +603,8 @@
     else if (el.webkitRequestFullscreen) { try { el.webkitRequestFullscreen(); } catch (e) {} }
     if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
     const ay = $('#ayudaFuncion');
-    if (pref.ayuda) { ay.style.opacity = '1'; ay.classList.add('ver'); clearTimeout(ayudaT); ayudaT = setTimeout(() => { ay.style.opacity = '0'; setTimeout(() => ay.classList.remove('ver'), 800); }, 3000); }
+    ay.textContent = patronOn ? 'toca: quitar el patrón · mantén: salir' : 'toca: GO · dos dedos: fundir todo · mantén: salir';
+    if (pref.ayuda || patronOn) { ay.style.opacity = '1'; ay.classList.add('ver'); clearTimeout(ayudaT); ayudaT = setTimeout(() => { ay.style.opacity = '0'; setTimeout(() => ay.classList.remove('ver'), 800); }, 3000); }
     enviarConfig(); dibujarMapa();
   }
   function salirFuncion() {
@@ -644,6 +667,7 @@
       show = Object.assign(n, s);
       if (!Array.isArray(show.superficies) || !show.superficies.length) show.superficies = n.superficies;
       show.nombresMedios = show.nombresMedios || {};
+      show.patron = show.patron || { nombre: '', modo: 'salida' };
       reenlazar();
       const faltan = show.cues.filter(c => c.tipo !== 'fundido' && !lib.has(c.medio)).length;
       siguiente = 0; supSel = show.superficies[0].id;
@@ -752,6 +776,7 @@
       mk('imagen', 'carta-de-mapeo.png', { nombre: 'Carta de mapeo', fadeIn: 0 }),
       mk('audio', 'pulso.wav', { nombre: 'Pulso', loop: true, fadeIn: 3, volumen: 0.6 }),
       mk('imagen', 'resonancias.png', { nombre: 'Resonancias', fadeIn: 2 }),
+      mk('fundir-audio', null, { nombre: 'Bajar pulso a 30 %', dur: 3, nivel: 30 }),
       mk('imagen', 'aqlite.png', { nombre: 'aQLite', fadeIn: 2, seguir: 'fin', espera: 4 }),
       mk('fundir-audio', null, { dur: 5, seguir: 'con', espera: 2 }),
       mk('fundir-video', null, { dur: 3 })
@@ -767,7 +792,7 @@
       await agregarArchivos([f]);
       const id = [...lib.keys()].find(k => !antes2.has(k));
       if (id && show.nombre === 'Ejemplo Resonancias') {
-        const i = show.cues.findIndex(c => c.nombre === 'aQLite');
+        const i = show.cues.findIndex(c => c.nombre === 'Bajar pulso a 30 %');
         show.cues.splice(i < 0 ? show.cues.length : i, 0, Object.assign(nuevoCue('video', id), { nombre: 'Señal', loop: true, fadeIn: 1.5, sonido: false }));
         if (siguiente > i && i >= 0) siguiente++;
         guardar(); render(); precargarSiguiente();
@@ -789,6 +814,10 @@
   $('#bAlto').addEventListener('click', detenerTodo);
   $('#bPausa').addEventListener('click', () => { despertar(); alternarPausa(); });
   $('#bFuncion').addEventListener('click', entrarFuncion);
+  $('#bPatron').addEventListener('click', () => { despertar(); alternarPatron(); });
+  $('#bPatron2').addEventListener('click', () => { despertar(); alternarPatron(); });
+  $('#pNombre').addEventListener('input', e => { show.patron.nombre = e.target.value; guardar(); if (patronOn) enviarPatron(); });
+  $('#pModo').addEventListener('change', e => { show.patron.modo = e.target.value; guardar(); if (patronOn) enviarPatron(); });
   $('#bSalida').addEventListener('click', abrirSalida);
 
   $$('.pestanas button').forEach(b => b.addEventListener('click', () => {
@@ -915,6 +944,6 @@
     todo();
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   }
-  window.__aqlite = { get show() { return show; }, lib, go, detenerTodo, version: VERSION };
+  window.__aqlite = { get show() { return show; }, lib, go, detenerTodo, motor, version: VERSION };
   iniciar();
 })();

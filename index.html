@@ -47,6 +47,7 @@
       <div class="trans-der">
         <button type="button" id="bAlto" class="pildora">detener todo</button>
         <button type="button" id="bPausa" class="pildora">pausa</button>
+        <button type="button" id="bPatron" class="pildora" title="Patrón de prueba para alinear el proyector">patrón</button>
         <button type="button" id="bFuncion" class="pildora" title="La vista ocupa toda la pantalla; ideal con el teléfono conectado al proyector">función</button>
       </div>
     </div>
@@ -89,6 +90,13 @@
     </div>
 
     <div class="pagina" id="p-mapeo">
+      <div class="tarjeta">
+        <p class="rotulo">// patrón de prueba</p>
+        <label class="campo"><span>Nombre en el patrón</span><input type="text" id="pNombre" maxlength="60" placeholder="p. ej. Teatro de la Danza · proyector 1"></label>
+        <label class="campo"><span>Dónde se dibuja</span><select id="pModo"><option value="salida">salida completa (para enfocar y encuadrar el proyector)</option><option value="superficies">en cada superficie (para revisar el mapeo)</option></select></label>
+        <button type="button" class="pildora negra" id="bPatron2">mostrar patrón</button>
+        <p class="nota">Con el patrón encendido, el siguiente GO solo lo quita; el GO que sigue ya dispara cues.</p>
+      </div>
       <p class="nota">Arrastra las esquinas en la vista, o elige una esquina y afínala con las flechas. Las guías se ven en la salida mientras estás aquí.</p>
       <div class="sup-chips" id="supChips"></div>
       <div class="esq" id="esqBotones">

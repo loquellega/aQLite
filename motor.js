@@ -68,6 +68,39 @@
     return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
   }
 
+  const escX = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // patrón de prueba: rejilla, círculos, diagonales, esquinas numeradas, barras de color y grises
+  function patronSVG(W, H, nombre, num) {
+    const u = H / 100, f = 'font-family="Courier New,Courier,monospace" font-weight="700"';
+    let h = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">';
+    h += '<rect width="' + W + '" height="' + H + '" fill="#000"/>';
+    const cols = 16, filas = 9;
+    for (let i = 1; i < cols; i++) { const x = W * i / cols; h += '<line x1="' + x + '" y1="0" x2="' + x + '" y2="' + H + '" stroke="' + (i % 4 ? '#4a4a4a' : '#9a9a9a') + '" stroke-width="' + (i % 4 ? 1 : 2) + '"/>'; }
+    for (let j = 1; j < filas; j++) { const y = H * j / filas; h += '<line x1="0" y1="' + y + '" x2="' + W + '" y2="' + y + '" stroke="#4a4a4a" stroke-width="1"/>'; }
+    h += '<line x1="0" y1="0" x2="' + W + '" y2="' + H + '" stroke="#fff" stroke-width="1.5" opacity=".6"/><line x1="' + W + '" y1="0" x2="0" y2="' + H + '" stroke="#fff" stroke-width="1.5" opacity=".6"/>';
+    h += '<circle cx="' + W / 2 + '" cy="' + H / 2 + '" r="' + 45 * u + '" fill="none" stroke="#fff" stroke-width="3"/>';
+    h += '<circle cx="' + W / 2 + '" cy="' + H / 2 + '" r="' + 22 * u + '" fill="none" stroke="#fff" stroke-width="2"/>';
+    h += '<line x1="' + (W / 2 - 6 * u) + '" y1="' + H / 2 + '" x2="' + (W / 2 + 6 * u) + '" y2="' + H / 2 + '" stroke="#b4f000" stroke-width="3"/><line x1="' + W / 2 + '" y1="' + (H / 2 - 6 * u) + '" x2="' + W / 2 + '" y2="' + (H / 2 + 6 * u) + '" stroke="#b4f000" stroke-width="3"/>';
+    h += '<rect x="2" y="2" width="' + (W - 4) + '" height="' + (H - 4) + '" fill="none" stroke="#fff" stroke-width="4"/>';
+    const L = 8 * u, esq = [[0, 0, 1, 1], [W, 0, -1, 1], [W, H, -1, -1], [0, H, 1, -1]];
+    esq.forEach((e, i) => {
+      h += '<path d="M' + (e[0] + e[2] * L) + ' ' + (e[1] + e[3] * 3) + ' L' + (e[0] + e[2] * 3) + ' ' + (e[1] + e[3] * 3) + ' L' + (e[0] + e[2] * 3) + ' ' + (e[1] + e[3] * L) + '" fill="none" stroke="#b4f000" stroke-width="6"/>';
+      h += '<text x="' + (e[0] + e[2] * 12 * u) + '" y="' + (e[1] + e[3] * 12 * u + 2.5 * u) + '" ' + f + ' font-size="' + 7 * u + '" text-anchor="middle" fill="#b4f000">' + (i + 1) + '</text>';
+    });
+    if (num) h += '<text x="' + W / 2 + '" y="' + (H / 2 + 12 * u) + '" ' + f + ' font-size="' + 30 * u + '" text-anchor="middle" fill="#fff" opacity=".18">' + num + '</text>';
+    const titulo = (nombre || '').trim() || 'PATRÓN DE PRUEBA';
+    h += '<rect x="' + (W * 0.2) + '" y="' + 14 * u + '" width="' + (W * 0.6) + '" height="' + 17 * u + '" fill="#000"/>';
+    h += '<text x="' + W / 2 + '" y="' + 23.5 * u + '" ' + f + ' font-size="' + 7 * u + '" text-anchor="middle" fill="#fff" textLength="' + Math.min(W * 0.56, titulo.length * 4.6 * u) + '" lengthAdjust="spacingAndGlyphs">' + escX(titulo.toUpperCase()) + '</text>';
+    h += '<text x="' + W / 2 + '" y="' + 29 * u + '" ' + f + ' font-size="' + 3 * u + '" text-anchor="middle" fill="#9a9a9a" letter-spacing="2">' + W + ' × ' + H + (num ? ' · SUPERFICIE ' + num : '') + ' · aQLite</text>';
+    const col = ['#ffffff', '#ffff00', '#00ffff', '#00ff00', '#ff00ff', '#ff0000', '#0000ff'];
+    const bw = W * 0.5 / col.length, bx = W * 0.25, by = H - 22 * u;
+    h += '<rect x="' + (bx - 4) + '" y="' + (by - 4) + '" width="' + (W * 0.5 + 8) + '" height="' + (14 * u + 8) + '" fill="#000"/>';
+    col.forEach((c, i) => { h += '<rect x="' + (bx + i * bw) + '" y="' + by + '" width="' + (bw + 0.5) + '" height="' + 8 * u + '" fill="' + c + '"/>'; });
+    const g = 11, gw = W * 0.5 / g;
+    for (let i = 0; i < g; i++) { const v = Math.round(255 * i / (g - 1)); h += '<rect x="' + (bx + i * gw) + '" y="' + (by + 8 * u) + '" width="' + (gw + 0.5) + '" height="' + 6 * u + '" fill="rgb(' + v + ',' + v + ',' + v + ')"/>'; }
+    return h + '</svg>';
+  }
+
   class Motor {
     constructor(raiz, opciones) {
       opciones = opciones || {};
@@ -106,7 +139,8 @@
         '.aql-sup{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;backface-visibility:hidden}' +
         '.aql-capa{position:absolute;inset:0;width:100%;height:100%;opacity:0;will-change:opacity;pointer-events:none;background:transparent}' +
         '.aql-guias{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:9;display:none}' +
-        '.aql-guias.on{display:block}';
+        '.aql-guias.on{display:block}' +
+        '.aql-patron{position:absolute;inset:0;z-index:50;pointer-events:none}.aql-patron svg{display:block;width:100%;height:100%}';
       document.head.appendChild(st);
     }
 
@@ -228,6 +262,7 @@
           case 'fundir': this.fundir(m.run, m.seg); break;
           case 'panico': this.panico(m.seg); break;
           case 'pausa': this.pausa(!!m.on); break;
+          case 'patron': this.patron(m); break;
           case 'guias': this.guias = { on: !!m.on, sel: m.sel || 0 }; this.dibujarGuias(); break;
           case 'desbloquear': this.desbloquear(); break;
         }
@@ -280,6 +315,7 @@
       }
       if ('guias' in m) this.guias = m.guias || { on: false };
       this.dibujarGuias();
+      if (this.pat && this.pat.on) this.patron();
       this.escala();
     }
 
@@ -420,21 +456,55 @@
     goFundido(cue, run) {
       const seg = Math.max(0, +cue.dur || 0);
       const obj = cue.objetivo || 'todo';
+      // nivel: 0 % apaga y detiene; cualquier otro valor deja el cue vivo a ese nivel
+      const k = Math.max(0, Math.min(1, (+cue.nivel || 0) / 100));
       for (const [r, a] of this.activos) {
-        if (r === run || a.tipo === 'fundido') continue;
-        let si = false;
-        if (obj === 'todo') si = true;
-        else if (obj === 'video') si = a.tipo === 'video' || a.tipo === 'imagen';
-        else if (obj === 'audio') si = a.tipo === 'audio';
-        else if (obj.indexOf('sup:') === 0) si = a.sup === +obj.slice(4);
-        else if (obj.indexOf('cue:') === 0) si = a.cue.id === obj.slice(4);
-        if (si) this.fundir(r, seg);
-        // fundir audio también baja el sonido de los videos, sin tocar su imagen
-        else if (obj === 'audio' && a.tipo === 'video' && a.cue.sonido && a.e && !a.saliendo) this.rampa(a.e, null, 0, seg);
+        if (r === run || a.tipo === 'fundido' || a.saliendo) continue;
+        const visual = a.tipo === 'video' || a.tipo === 'imagen';
+        const sonoro = a.tipo === 'audio' || (a.tipo === 'video' && !!a.cue.sonido);
+        let img = false, son = false;
+        if (obj === 'todo' || (obj.indexOf('cue:') === 0 && a.cue.id === obj.slice(4))) { img = visual; son = sonoro; }
+        else if (obj === 'video') img = visual;
+        else if (obj === 'audio') son = sonoro;
+        else if (obj.indexOf('sup:') === 0) img = visual && a.sup === +obj.slice(4);
+        if (!img && !son) continue;
+        if (k === 0 && (img || a.tipo === 'audio')) this.fundir(r, seg);
+        else this.nivelar(a, img, son, k, seg); // p. ej. bajar solo el sonido de un video
       }
       const a = { run, cue, e: null, tipo: 'fundido', sup: null, inicio: performance.now(), saliendo: true, timers: [] };
       this.activos.set(run, a);
       a.timers.push(setTimeout(() => { this.fin(run); this.liberar(run); }, seg * 1000));
+    }
+
+    nivelar(a, img, son, k, seg) {
+      if (!a.e) return;
+      if (img) {
+        const el = a.e.el, actual = getComputedStyle(el).opacity;
+        el.style.transition = 'none'; el.style.opacity = actual;
+        void el.offsetWidth;
+        el.style.transition = 'opacity ' + seg + 's linear';
+        el.style.opacity = String((a.cue.opacidad == null ? 1 : a.cue.opacidad) * k);
+      }
+      if (son && a.e.tipo !== 'imagen') {
+        const vol = a.cue.volumen == null ? 1 : +a.cue.volumen;
+        this.rampa(a.e, null, vol * k, seg);
+      }
+    }
+
+    // ---------- patrón de prueba ----------
+    patron(m) {
+      if (m) this.pat = { on: !!m.on, nombre: m.nombre || '', modo: m.modo || 'salida' };
+      const p = this.pat || { on: false };
+      this.escenario.querySelectorAll('.aql-patron').forEach(n => n.remove());
+      if (!p.on) return;
+      const hacer = (num) => {
+        const d = document.createElement('div');
+        d.className = 'aql-patron';
+        d.innerHTML = patronSVG(this.W, this.H, p.nombre, num);
+        return d;
+      };
+      if (p.modo === 'superficies') { for (const id of this.orden) { const s = this.sup.get(id); if (s) s.el.appendChild(hacer(id)); } }
+      else this.escenario.insertBefore(hacer(0), this.capaGuias);
     }
 
     fin(run) {
