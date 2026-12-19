@@ -31,13 +31,17 @@
 </head>
 <body>
 <div id="raiz"></div>
-<div id="activar" role="button" tabindex="0">// aQLite · salida<br>Haz clic para activar audio y video<small>Después arrastra esta ventana al videoproyector y pulsa F o doble clic para pantalla completa.</small></div>
-<div id="aviso">salida de aQLite · F o doble clic: pantalla completa · barra espaciadora: GO</div>
-<div id="sin">SIN INTERFAZ</div>
+<div id="activar" role="button" tabindex="0" data-i18n="sal_activar">// aQLite · salida<br>Haz clic para activar audio y video<small>Después arrastra esta ventana al videoproyector y pulsa F o doble clic para pantalla completa.</small></div>
+<div id="aviso" data-i18n="sal_aviso">salida de aQLite · F o doble clic: pantalla completa · barra espaciadora: GO</div>
+<div id="sin" data-i18n="sal_sin">SIN INTERFAZ</div>
+<script src="i18n.js"></script>
 <script src="motor.js"></script>
 <script>
 (() => {
   'use strict';
+  // idioma: el de la interfaz si ya se eligió; si no, el del navegador
+  let pref = {}; try { pref = JSON.parse(localStorage.getItem('aqlite.pref.v1')) || {}; } catch (e) {}
+  AQL_I18N.idioma(pref.idioma || AQL_I18N.detectar()); AQL_I18N.aplicar();
   const canal = new BroadcastChannel('aqlite');
   const enviar = m => { m.de = 'salida'; try { canal.postMessage(m); } catch (e) {} };
   const motor = new AQLMotor(document.getElementById('raiz'), { on: () => {} });
@@ -47,6 +51,7 @@
     if (!m || m.de !== 'control') return;
     ultimo = performance.now();
     if (m.t === 'vivo') return;
+    if (m.t === 'idioma') { AQL_I18N.idioma(m.lang); AQL_I18N.aplicar(); return; }
     motor.recibir(m);
   };
   enviar({ t: 'hola' });

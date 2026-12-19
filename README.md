@@ -8,7 +8,7 @@ aQLite es una lista de cues de audio y video con mapeo sencillo que funciona en 
 
 **Usar en línea:** https://loquellega.github.io/aQLite/
 
-Versión **v0.7**.
+Versión **v0.8**.
 
 ## Descargar e instalar
 
@@ -30,6 +30,7 @@ Versión **v0.7**.
 - **Secuencias:** cada cue puede disparar el siguiente junto con él o al terminar, con espera en segundos.
 - **Mapeo de cuatro esquinas** para hasta cuatro superficies, arrastrando en la vista o afinando con flechas por píxel.
 - **Modo función** en el teléfono: la vista ocupa toda la pantalla. Un toque es GO, dos dedos funden todo, mantener presionado regresa a la lista.
+- **Español e inglés:** abre en español; si el navegador está en otro idioma, abre en inglés. El botón **EN / ES** de arriba cambia el idioma y se recuerda. Los textos viven en `i18n.js`: para agregar otro idioma basta con copiar el bloque `en` y traducirlo.
 - **Interfaz clara u oscura** con un botón arriba. La oscura es de bajo contraste para trabajar en la sala y atenúa la vista previa; si nunca la eliges, sigue la preferencia del teléfono.
 - **Ventana de salida** en la computadora, para arrastrarla al proyector.
 - **Sin internet y sin servidor:** los archivos se guardan en el navegador (IndexedDB) y nunca se suben. Se instala como app en la pantalla de inicio.
@@ -90,6 +91,7 @@ Recomendaciones para la función: video H.264 a 720p o 1080p, no más de dos vid
 | Archivo | Qué es |
 |---|---|
 | `index.html`, `app.js`, `estilo.css` | interfaz: lista, medios, mapeo y ajustes |
+| `i18n.js` | textos de la interfaz en español e inglés |
 | `motor.js` | motor de salida, el mismo en el teléfono y en la ventana de salida |
 | `salida.html` | ventana de salida para el proyector |
 | `sw.js`, `manifest.webmanifest`, `iconos/` | app instalable y sin conexión |
@@ -116,8 +118,8 @@ Para correrla en local: `python3 -m http.server` dentro de la carpeta y abre `ht
 | ![](docs/capturas/07-escritorio-sala.png) | ![](docs/capturas/08-salida-mapeada.png) | ![](docs/capturas/09-patron.png) |
 | ![](docs/capturas/10-fundido-nivel.png) | ![](docs/capturas/11-oscuro.png) | ![](docs/capturas/12-oscuro-editor.png) |
 | Fundido a nivel / Fade to a level | Interfaz oscura / Dark interface | Editor en oscuro / Dark editor |
-| ![](docs/capturas/13-usos-y-aviso.png) | | |
-| Usos y aviso en ajustes / Uses and disclaimer in settings | | |
+| ![](docs/capturas/13-usos-y-aviso.png) | ![](docs/capturas/14-ingles.png) | |
+| Usos y aviso en ajustes / Uses and disclaimer in settings | Interfaz en inglés / English interface | |
 | Escritorio en oscuro / Desktop, dark | Ventana de salida mapeada / Mapped output window | Patrón de prueba / Test pattern |
 
 ---
@@ -126,9 +128,9 @@ Para correrla en local: `python3 -m http.server` dentro de la carpeta y abre `ht
 
 aQLite is an audio and video cue list with simple projection mapping that runs in a phone's browser. It is a lightweight edition of [aurigaQ](https://github.com/loquellega/aurigaq), made as a gift for the Espacio Resonancias community: a tool to play with and learn how a sequence of cues, fades and surfaces comes together on a projector. It is the result of more than a decade and a half of research in multimedia for the performing arts.
 
-**Use it online:** https://loquellega.github.io/aQLite/ · Version **v0.7**.
+**Use it online:** https://loquellega.github.io/aQLite/ · Version **v0.8**.
 
-**What it does:** video, image, audio and fade cues (fade audio, fade video, fade all, each with its own duration, to zero or to a level such as 30 %); a named test pattern for the whole output or for each surface; light or low-contrast dark interface for working in the dark with a big GO button; fade in and out for picture and sound; auto-follow (with the next cue, or when this one ends, with a wait time); four-corner mapping for up to four surfaces; a full-screen show mode on the phone (tap for GO, two fingers to fade everything, long press to go back); an output window on a computer; works offline with no server, files stay in the browser; a built-in example; show export and import as `.aqlite.json`, relinking files by name.
+**What it does:** video, image, audio and fade cues (fade audio, fade video, fade all, each with its own duration, to zero or to a level such as 30 %); a named test pattern for the whole output or for each surface; Spanish and English interface (EN / ES button, follows the browser language); light or low-contrast dark interface for working in the dark with a big GO button; fade in and out for picture and sound; auto-follow (with the next cue, or when this one ends, with a wait time); four-corner mapping for up to four surfaces; a full-screen show mode on the phone (tap for GO, two fingers to fade everything, long press to go back); an output window on a computer; works offline with no server, files stay in the browser; a built-in example; show export and import as `.aqlite.json`, relinking files by name.
 
 **What it is for.** Playing and learning first: teaching the logic of a multimedia show in workshops, sketching and rehearsing projection ideas in the real space, and small shows (staged readings, short dance or theatre pieces, presentations, brief installations). It is not meant for large productions, multiple projectors with different images, sync with the venue's lighting or sound desks, or long shows that cannot afford a failure; those need a professional media server. For a small show: a dedicated device with the app installed, on mains power and HDMI cable, Do Not Disturb on (airplane mode works with a cable), fixed brightness, light H.264 720p files loaded in advance, the test pattern before the house opens, a full rehearsal with the same gear, and a backup on another device.
 

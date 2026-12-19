@@ -70,7 +70,7 @@
 
   const escX = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // patrón de prueba: rejilla, círculos, diagonales, esquinas numeradas, barras de color y grises
-  function patronSVG(W, H, nombre, num) {
+  function patronSVG(W, H, nombre, num, rotulo, rotSup) {
     const u = H / 100, f = 'font-family="Courier New,Courier,monospace" font-weight="700"';
     let h = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">';
     h += '<rect width="' + W + '" height="' + H + '" fill="#000"/>';
@@ -88,10 +88,10 @@
       h += '<text x="' + (e[0] + e[2] * 12 * u) + '" y="' + (e[1] + e[3] * 12 * u + 2.5 * u) + '" ' + f + ' font-size="' + 7 * u + '" text-anchor="middle" fill="#b4f000">' + (i + 1) + '</text>';
     });
     if (num) h += '<text x="' + W / 2 + '" y="' + (H / 2 + 12 * u) + '" ' + f + ' font-size="' + 30 * u + '" text-anchor="middle" fill="#fff" opacity=".18">' + num + '</text>';
-    const titulo = (nombre || '').trim() || 'PATRÓN DE PRUEBA';
+    const titulo = (nombre || '').trim() || rotulo || 'PATRÓN DE PRUEBA';
     h += '<rect x="' + (W * 0.2) + '" y="' + 14 * u + '" width="' + (W * 0.6) + '" height="' + 17 * u + '" fill="#000"/>';
     h += '<text x="' + W / 2 + '" y="' + 23.5 * u + '" ' + f + ' font-size="' + 7 * u + '" text-anchor="middle" fill="#fff" textLength="' + Math.min(W * 0.56, titulo.length * 4.6 * u) + '" lengthAdjust="spacingAndGlyphs">' + escX(titulo.toUpperCase()) + '</text>';
-    h += '<text x="' + W / 2 + '" y="' + 29 * u + '" ' + f + ' font-size="' + 3 * u + '" text-anchor="middle" fill="#9a9a9a" letter-spacing="2">' + W + ' × ' + H + (num ? ' · SUPERFICIE ' + num : '') + ' · aQLite</text>';
+    h += '<text x="' + W / 2 + '" y="' + 29 * u + '" ' + f + ' font-size="' + 3 * u + '" text-anchor="middle" fill="#9a9a9a" letter-spacing="2">' + W + ' × ' + H + (num ? ' · ' + (rotSup || 'SUPERFICIE') + ' ' + num : '') + ' · aQLite</text>';
     const col = ['#ffffff', '#ffff00', '#00ffff', '#00ff00', '#ff00ff', '#ff0000', '#0000ff'];
     const bw = W * 0.5 / col.length, bx = W * 0.25, by = H - 22 * u;
     h += '<rect x="' + (bx - 4) + '" y="' + (by - 4) + '" width="' + (W * 0.5 + 8) + '" height="' + (14 * u + 8) + '" fill="#000"/>';
@@ -401,7 +401,7 @@
     go(cue, run) {
       if (cue.tipo === 'fundido') return this.goFundido(cue, run);
       const e = this.tomar(cue);
-      if (!e) { this.on({ t: 'error', run, texto: 'Falta el medio del cue ' + (cue.n || '') }); this.on({ t: 'libre', run }); return; }
+      if (!e) { this.on({ t: 'error', run, codigo: 'falta', n: cue.n || cue.nombre || '' }); this.on({ t: 'libre', run }); return; }
       const el = e.el;
       const fi = Math.max(0, +cue.fadeIn || 0);
       const a = { run, cue, e, tipo: cue.tipo, sup: null, inicio: performance.now(), saliendo: false, timers: [] };
@@ -443,7 +443,7 @@
         if (cue.tipo === 'audio') this.liberar(run);
         else if (cue.alTerminar === 'negro') this.fundir(run, Math.max(0, +cue.fadeOut || 0));
       };
-      el.onerror = () => { this.on({ t: 'error', run, texto: 'No se pudo reproducir el medio del cue ' + (cue.n || '') }); };
+      el.onerror = () => { this.on({ t: 'error', run, codigo: 'reproducir', n: cue.n || cue.nombre || '' }); };
       if (this.pausado) return;
       const p = el.play();
       if (p && p.catch) p.catch(err => {
@@ -452,7 +452,7 @@
           // último intento: sin sonido, para que al menos la imagen salga
           if (cue.tipo === 'video' && !el.muted) { el.muted = true; el.play().catch(() => {}); }
         } else if (err && err.name !== 'AbortError') {
-          this.on({ t: 'error', run, texto: 'No se pudo reproducir: ' + err.message });
+          this.on({ t: 'error', run, codigo: 'reproducir', n: cue.n || cue.nombre || '' });
         }
       });
     }
@@ -497,7 +497,7 @@
 
     // ---------- patrón de prueba ----------
     patron(m) {
-      if (m) this.pat = { on: !!m.on, nombre: m.nombre || '', modo: m.modo || 'salida' };
+      if (m) this.pat = { on: !!m.on, nombre: m.nombre || '', modo: m.modo || 'salida', titulo: m.titulo, sup: m.sup };
       const p = this.pat || { on: false };
       this.escenario.querySelectorAll('.aql-patron').forEach(n => n.remove());
       this._clavePatron = this.W + 'x' + this.H + ':' + this.orden.join(',');
@@ -505,7 +505,7 @@
       const hacer = (num) => {
         const d = document.createElement('div');
         d.className = 'aql-patron';
-        d.innerHTML = patronSVG(this.W, this.H, p.nombre, num);
+        d.innerHTML = patronSVG(this.W, this.H, p.nombre, num, p.titulo, p.sup);
         return d;
       };
       if (p.modo === 'superficies') { for (const id of this.orden) { const s = this.sup.get(id); if (s) s.el.appendChild(hacer(id)); } }

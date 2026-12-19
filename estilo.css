@@ -174,3 +174,12 @@ body.sala:not(.funcion) .motor-raiz{opacity:.6}
 .plegable ul{margin:6px 0;padding-left:20px}
 .plegable li{margin:5px 0}
 .aviso-legal{border-left:4px solid var(--verde)}
+/* barra superior en teléfono: tres botones sin partirse */
+.mini{white-space:nowrap}
+@media (max-width:480px){
+  .barra{grid-template-columns:auto 1fr auto;gap:8px}
+  .barra .izq{display:none}
+  .barra .marca{justify-self:start}
+  .barra .der{gap:5px}
+  .mini{padding:3px 9px;font-size:13px}
+}

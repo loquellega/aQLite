@@ -22,7 +22,7 @@ import zipfile
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE_GITHUB = 'https://loquellega.github.io/aQLite/'
-ARCHIVOS = ['index.html', 'salida.html', 'app.js', 'motor.js', 'estilo.css', 'sw.js', 'manifest.webmanifest',
+ARCHIVOS = ['index.html', 'salida.html', 'app.js', 'motor.js', 'i18n.js', 'estilo.css', 'sw.js', 'manifest.webmanifest',
             'favicon.ico', '.htaccess', 'tarjeta-redes.png', 'LICENSE', 'README.md']
 CARPETAS = ['iconos']
 CAPTURAS = ['01-principal.png', '07-escritorio-sala.png', '09-patron.png']  # las usa el manifiesto

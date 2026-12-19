@@ -8,14 +8,15 @@
 */
 (function () {
   'use strict';
-  const VERSION = 'v0.7';
+  const VERSION = 'v0.8';
+  const I = window.AQL_I18N, t = I.t;
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
   const uid = () => Math.random().toString(36).slice(2, 9);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const CLAVE = 'aqlite.show.v1', CLAVE_PREF = 'aqlite.pref.v1';
   const ESQ_DEF = [[0, 0], [1, 0], [1, 1], [0, 1]];
-  const NOMBRE_TIPO = { video: 'video', imagen: 'imagen', audio: 'audio', fundido: 'fundido' };
+  const nombreTipo = tp => t('tipo_' + tp);
 
   // ---------- archivos en el navegador (IndexedDB) ----------
   const DB = {
@@ -46,14 +47,15 @@
 
   // ---------- estado ----------
   function showNuevo() {
-    return { formato: 'aqlite/1', nombre: 'Mi show', resolucion: [1280, 720], alto: 1,
+    return { formato: 'aqlite/1', nombre: t('mi_show'), resolucion: [1280, 720], alto: 1,
       superficies: [{ id: 1, esquinas: ESQ_DEF.map(p => p.slice()) }], cues: [], nombresMedios: {}, patron: { nombre: '', modo: 'salida' } };
   }
   function leer() { try { const s = JSON.parse(localStorage.getItem(CLAVE)); return s && s.formato === 'aqlite/1' ? s : null; } catch (e) { return null; } }
   let show = leer() || showNuevo();
   // si nunca se eligió, sigue la preferencia del sistema (oscuro de noche en muchos teléfonos)
-  let pref = { sala: !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches), ayuda: true };
+  let pref = { sala: !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches), ayuda: true, idioma: I.detectar() };
   try { Object.assign(pref, JSON.parse(localStorage.getItem(CLAVE_PREF)) || {}); } catch (e) {}
+  I.idioma(pref.idioma);
 
   const lib = new Map();         // id → { id, nombre, tipo, blob, dur, tam, url }
   const corriendo = new Map();   // run → { cueId, t, dur, saliendo, loop }
@@ -98,7 +100,7 @@
     if (remota) aSalida(Object.assign({}, m, { guias: { on: pestana === 'mapeo' && !funcion, sel: supSel } }));
   }
   function enviarPatron() {
-    const m = { t: 'patron', on: patronOn, nombre: show.patron.nombre, modo: show.patron.modo };
+    const m = { t: 'patron', on: patronOn, nombre: show.patron.nombre, modo: show.patron.modo, titulo: t('pat_titulo'), sup: t('pat_sup') };
     motor.recibir(Object.assign({}, m));
     if (remota) aSalida(Object.assign({}, m));
   }
@@ -129,18 +131,19 @@
     if (reenviar || !era) {
       for (const m of lib.values()) aSalida({ t: 'medio', id: m.id, tipo: m.tipo, blob: m.blob });
       enviarConfig();
-      aSalida({ t: 'patron', on: patronOn, nombre: show.patron.nombre, modo: show.patron.modo });
+      aSalida({ t: 'patron', on: patronOn, nombre: show.patron.nombre, modo: show.patron.modo, titulo: t('pat_titulo'), sup: t('pat_sup') });
+      aSalida({ t: 'idioma', lang: I.idioma() });
       if (pausado) aSalida({ t: 'pausa', on: true });
       precargarSiguiente();
     }
-    if (!era) aviso('Salida conectada');
+    if (!era) aviso(t('salida_conectada'));
     actualizarVista(); render();
   }
   function desconectarSalida() {
     if (!remota) return;
     remota = false; salidaActiva = false;
     corriendo.clear(); cancelarTimers();
-    aviso('Se cerró la ventana de salida: la imagen regresa a esta pantalla');
+    aviso(t('salida_cerrada'));
     enviarConfig(); precargarSiguiente(); actualizarVista(); render();
   }
   setInterval(() => {
@@ -152,7 +155,7 @@
   function abrirSalida() {
     despertar();
     const w = window.open('salida.html', 'aqlite-salida', 'popup=yes,width=960,height=540');
-    if (!w) { aviso('El navegador bloqueó la ventana: permite ventanas emergentes'); return; }
+    if (!w) { aviso(t('popup_bloqueado')); return; }
     try { w.focus(); } catch (e) {}
   }
 
@@ -172,9 +175,9 @@
       case 'libre':
         corriendo.delete(m.run); actualizarProgreso(); renderBanda();
         break;
-      case 'error': aviso(m.texto || 'Error'); break;
+      case 'error': aviso(m.codigo ? t('err_' + m.codigo, { n: m.n || '' }) : (m.texto || t('error'))); break;
       case 'bloqueado':
-        aviso(remota ? 'Haz clic en la ventana de salida para activar el sonido' : 'Toca GO otra vez para activar el sonido');
+        aviso(t(remota ? 'bloqueado_remoto' : 'bloqueado_local'));
         break;
     }
   }
@@ -190,19 +193,19 @@
       const f = nuevoCue('fundido');
       const audio = tipo === 'fundir-audio';
       f.objetivo = audio ? 'audio' : 'video';
-      f.nombre = audio ? 'Fundir audio' : 'Fundir video';
+      f.nombre = t(audio ? 'n_fundir_audio' : 'n_fundir_video');
       f.dur = 3;
       return f;
     }
     const c = { id: uid(), n: '', nombre: '', tipo, medio: null, superficie: supSel || 1, ajuste: 'cubrir',
       fadeIn: tipo === 'audio' ? 1 : 0.5, fadeOut: 1, loop: false, sonido: true, volumen: 1, alTerminar: 'mantener',
       objetivo: 'todo', dur: 2, nivel: 0, seguir: 'no', espera: 0 };
-    if (tipo === 'fundido') c.nombre = 'Fundir todo';
+    if (tipo === 'fundido') c.nombre = t('n_fundir_todo');
     else {
       let m = medioId ? lib.get(medioId) : null;
       if (!m) { const usados = new Set(show.cues.map(x => x.medio)); const de = [...lib.values()].filter(x => x.tipo === tipo); m = de.find(x => !usados.has(x.id)) || de[de.length - 1]; }
       if (m) { c.medio = m.id; c.nombre = sinExt(m.nombre); }
-      else c.nombre = 'Nuevo ' + tipo;
+      else c.nombre = t('nuevo_tipo', { t: nombreTipo(tipo) });
     }
     return c;
   }
@@ -225,9 +228,9 @@
     ultimoGo = ahora;
     despertar();
     if (pausado) { alternarPausa(); return; }
-    if (patronOn) { alternarPatron(false); aviso('Patrón oculto · el siguiente GO dispara el cue'); return; }
+    if (patronOn) { alternarPatron(false); aviso(t('patron_oculto')); return; }
     const c = show.cues[siguiente];
-    if (!c) { aviso('Fin de la lista: elige un cue para seguir'); return; }
+    if (!c) { aviso(t('fin_lista')); return; }
     siguiente++;
     disparar(c);
     render(); precargarSiguiente(); seguirVisible();
@@ -269,7 +272,7 @@
     ultimoAlto = ahora;
     if (pausado) { seg = 0; pausado = false; enviar({ t: 'panico', seg: 0 }); enviar({ t: 'pausa', on: false }); }
     else enviar({ t: 'panico', seg });
-    aviso(seg ? 'Fundiendo todo en ' + seg + ' s · otra vez para cortar' : 'Todo detenido');
+    aviso(seg ? t('fundiendo', { s: seg }) : t('detenido'));
     render();
   }
   function alternarPausa() {
@@ -303,24 +306,24 @@
   function detalleCue(c) {
     const p = [];
     if (c.tipo === 'fundido') {
-      p.push('fundido de ' + (+c.dur || 0) + ' s' + (+c.nivel ? ' a ' + (+c.nivel) + ' %' : ''));
+      p.push(t('det_fundido', { s: +c.dur || 0 }) + (+c.nivel ? t('det_nivel', { n: +c.nivel }) : ''));
       p.push(textoObjetivo(c.objetivo));
     } else {
       const m = lib.get(c.medio);
-      p.push(NOMBRE_TIPO[c.tipo]);
-      p.push(m ? esc(m.nombre) : '<span class="falta">falta el archivo</span>');
+      p.push(nombreTipo(c.tipo));
+      p.push(m ? esc(m.nombre) : '<span class="falta">' + t('falta_archivo') + '</span>');
       if (c.tipo !== 'audio' && show.superficies.length > 1) p.push('S' + c.superficie);
-      if (+c.fadeIn) p.push('entra ' + (+c.fadeIn) + ' s');
+      if (+c.fadeIn) p.push(t('entra', { s: +c.fadeIn }));
       if (c.loop) p.push('⟳');
     }
     return p.join(' · ');
   }
   function textoObjetivo(o) {
-    if (!o || o === 'todo') return 'todo';
-    if (o === 'video') return 'video e imagen';
-    if (o === 'audio') return 'todo el audio';
-    if (o.indexOf('sup:') === 0) return 'superficie ' + o.slice(4);
-    if (o.indexOf('cue:') === 0) { const c = cuePorId(o.slice(4)); return c ? 'cue ' + numero(c) : 'cue borrado'; }
+    if (!o || o === 'todo') return t('obj_todo');
+    if (o === 'video') return t('obj_video');
+    if (o === 'audio') return t('obj_audio');
+    if (o.indexOf('sup:') === 0) return t('obj_sup', { n: o.slice(4) });
+    if (o.indexOf('cue:') === 0) { const c = cuePorId(o.slice(4)); return c ? t('obj_cue', { n: numero(c) }) : t('obj_cue_borrado'); }
     return o;
   }
 
@@ -330,10 +333,10 @@
     ol.innerHTML = show.cues.map((c, i) =>
       '<li class="cue' + (i === siguiente ? ' siguiente' : '') + (vivos.has(c.id) ? ' vivo' : '') + '" data-id="' + c.id + '" data-i="' + i + '">' +
       '<span class="n">' + esc(numero(c, i)) + '</span>' +
-      '<span class="txt"><div class="nom">' + esc(c.nombre || '(sin nombre)') +
-      (c.seguir !== 'no' ? ' <span class="seguir">' + (c.seguir === 'con' ? '↳ CON' : '↳ AL TERMINAR') + (+c.espera ? ' +' + (+c.espera) + 's' : '') + '</span>' : '') +
+      '<span class="txt"><div class="nom">' + esc(c.nombre || t('sin_nombre')) +
+      (c.seguir !== 'no' ? ' <span class="seguir">' + t(c.seguir === 'con' ? 'seguir_con' : 'seguir_fin') + (+c.espera ? ' +' + (+c.espera) + 's' : '') + '</span>' : '') +
       '</div><div class="det">' + detalleCue(c) + '</div></span>' +
-      '<button type="button" class="ed" aria-label="editar cue ' + esc(numero(c, i)) + '">✎</button>' +
+      '<button type="button" class="ed" aria-label="' + esc(t('editar_cue', { n: numero(c, i) })) + '">✎</button>' +
       '<span class="barra-prog"><i></i></span></li>').join('');
     $('#cuesVacio').style.display = show.cues.length ? 'none' : '';
     filas = new Map();
@@ -358,26 +361,26 @@
   }
   function renderSig() {
     const c = show.cues[siguiente];
-    $('#sig').innerHTML = c ? 'siguiente: <b>' + esc(numero(c)) + ' · ' + esc(c.nombre || '') + '</b>' : (show.cues.length ? 'fin de la lista' : '');
+    $('#sig').innerHTML = c ? t('siguiente') + '<b>' + esc(numero(c)) + ' · ' + esc(c.nombre || '') + '</b>' : (show.cues.length ? t('fin_de_lista') : '');
   }
   function renderBanda() {
-    const p = ['aqlite', remota ? 'salida: ventana' + (salidaActiva ? '' : ' (sin activar)') : 'salida: esta pantalla'];
-    p.push(corriendo.size + (corriendo.size === 1 ? ' activo' : ' activos'));
-    if (pausado) p.push('en pausa');
-    if (patronOn) p.push('patrón');
+    const p = ['aqlite', remota ? t('banda_ventana') + (salidaActiva ? '' : t('banda_sin_activar')) : t('banda_local')];
+    p.push(t(corriendo.size === 1 ? 'activo' : 'activos', { n: corriendo.size }));
+    if (pausado) p.push(t('en_pausa'));
+    if (patronOn) p.push(t('patron'));
     $('#banda').textContent = p.join(' · ').toUpperCase();
   }
   function renderTransporte() {
-    $('#bPausa').textContent = pausado ? 'reanudar' : 'pausa';
+    $('#bPausa').textContent = t(pausado ? 'reanudar' : 'pausa');
     $('#bPausa').classList.toggle('on', pausado);
     $('#bSalida').classList.toggle('on', remota);
     $('#bPatron').classList.toggle('on', patronOn);
-    $('#bPatron2').textContent = patronOn ? 'ocultar patrón' : 'mostrar patrón';
-    $('#bSalida').textContent = remota ? 'salida ●' : 'salida ↗';
+    $('#bPatron2').textContent = t(patronOn ? 'ocultar_patron' : 'mostrar_patron');
+    $('#bSalida').textContent = t(remota ? 'salida_on' : 'salida_off');
   }
   function actualizarVista() {
     $('#vista').classList.toggle('remota', remota);
-    $('#vistaMsg').textContent = remota ? ('La imagen está en la ventana de salida' + (salidaActiva ? '' : ' · haz clic en ella para activarla')) : '';
+    $('#vistaMsg').textContent = remota ? (t('vista_remota') + (salidaActiva ? '' : t('vista_activar'))) : '';
     renderBanda(); renderTransporte(); enviarConfig();
   }
 
@@ -429,19 +432,19 @@
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     for (const f of files) {
       const tipo = tipoDe(f);
-      if (!tipo) { aviso('No reconozco el archivo ' + f.name); continue; }
+      if (!tipo) { aviso(t('no_reconozco', { n: f.name })); continue; }
       const blob = tipo === 'imagen' ? await reducirImagen(f) : f;
       const info = {};
       const m = { id: uid(), nombre: f.name, tipo, blob, tam: blob.size, dur: await duracion(blob, tipo, info), w: info.w || 0, h: info.h || 0 };
       lib.set(m.id, m); enviarMedio(m); n++; ultimo = m;
-      if (!dbFalla) { try { await DB.poner(m); } catch (e) { dbFalla = true; aviso('No hay espacio para guardar: el archivo solo dura esta sesión'); } }
+      if (!dbFalla) { try { await DB.poner(m); } catch (e) { dbFalla = true; aviso(t('sin_espacio')); } }
     }
     const re = reenlazar();
     if (paraCue && ultimo) {
       const c = cuePorId(paraCue);
-      if (c && (c.tipo === ultimo.tipo)) { c.medio = ultimo.id; if (!c.nombre || /^Nuevo /.test(c.nombre)) c.nombre = sinExt(ultimo.nombre); }
+      if (c && (c.tipo === ultimo.tipo)) { c.medio = ultimo.id; if (!c.nombre || c.nombre === t('nuevo_tipo', { t: nombreTipo(c.tipo) })) c.nombre = sinExt(ultimo.nombre); }
     }
-    if (n) aviso(n + (n === 1 ? ' archivo agregado' : ' archivos agregados') + (re ? ' · ' + re + ' cues enlazados' : ''));
+    if (n) aviso(t(n === 1 ? 'agregado1' : 'agregados', { n }) + (re ? t('enlazados', { n: re }) : ''));
     guardar(); renderMedios(); render(); precargarSiguiente();
     if (editId) renderEditor();
   }
@@ -471,13 +474,13 @@
     const usados = new Set(show.cues.map(c => c.medio));
     const lista = [...lib.values()];
     ul.innerHTML = lista.length ? lista.map(m => {
-      let vista = '<span class="tipo">' + NOMBRE_TIPO[m.tipo] + '</span>';
+      let vista = '<span class="tipo">' + nombreTipo(m.tipo) + '</span>';
       if (m.tipo === 'imagen') { if (!m.url) m.url = URL.createObjectURL(m.blob); vista = '<img class="mini-img" alt="" src="' + m.url + '">'; }
       return '<li class="medio" data-id="' + m.id + '">' + vista +
-        '<span><div class="nom">' + esc(m.nombre) + '</div><div class="det">' + NOMBRE_TIPO[m.tipo] + (m.dur ? ' · ' + mmss(m.dur) : '') + ' · ' + mb(m.tam || m.blob.size) + (m.w ? ' · ' + m.w + '×' + m.h : '') + (m.w * m.h > 2073600 ? ' · <span style="color:#d23c1e">más de 1080p: puede trabarse en teléfono</span>' : '') + (usados.has(m.id) ? '' : ' · sin usar') + '</div></span>' +
-        '<span class="acc"><button type="button" data-cue="' + m.id + '">+ cue</button><button type="button" data-borrar="' + m.id + '" aria-label="borrar">×</button></span></li>';
-    }).join('') : '<li class="nota">Todavía no hay archivos.</li>';
-    if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { $('#espacio').textContent = 'usados ' + mb(e.usage || 0); }).catch(() => {});
+        '<span><div class="nom">' + esc(m.nombre) + '</div><div class="det">' + nombreTipo(m.tipo) + (m.dur ? ' · ' + mmss(m.dur) : '') + ' · ' + mb(m.tam || m.blob.size) + (m.w ? ' · ' + m.w + '×' + m.h : '') + (m.w * m.h > 2073600 ? ' · <span style="color:#d23c1e">' + t('pesado') + '</span>' : '') + (usados.has(m.id) ? '' : t('sin_usar')) + '</div></span>' +
+        '<span class="acc"><button type="button" data-cue="' + m.id + '">' + t('mas_cue') + '</button><button type="button" data-borrar="' + m.id + '" aria-label="' + t('borrar') + '">×</button></span></li>';
+    }).join('') : '<li class="nota">' + t('sin_archivos') + '</li>';
+    if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { $('#espacio').textContent = t('usados', { n: mb(e.usage || 0) }); }).catch(() => {});
   }
 
   // ---------- editor de cue ----------
@@ -489,53 +492,53 @@
     if (!c) { cerrarEditor(); return; }
     const i = show.cues.indexOf(c);
     const h = [];
-    h.push('<button type="button" class="cerrar" data-ed="cerrar">listo</button>');
-    h.push('<p class="rotulo">// cue ' + esc(numero(c, i)) + ' · ' + NOMBRE_TIPO[c.tipo] + '</p>');
-    h.push('<h2>' + esc(c.nombre || '(sin nombre)') + '</h2>');
-    h.push('<div class="fila2"><label class="campo"><span>Número</span><input data-k="n" type="text" maxlength="8" placeholder="' + (i + 1) + '" value="' + esc(c.n) + '"></label>' +
-      '<label class="campo"><span>Nombre</span><input data-k="nombre" type="text" maxlength="80" value="' + esc(c.nombre) + '"></label></div>');
+    h.push('<button type="button" class="cerrar" data-ed="cerrar">' + t('ed_listo') + '</button>');
+    h.push('<p class="rotulo">// cue ' + esc(numero(c, i)) + ' · ' + nombreTipo(c.tipo) + '</p>');
+    h.push('<h2>' + esc(c.nombre || t('sin_nombre')) + '</h2>');
+    h.push('<div class="fila2"><label class="campo"><span>' + t('ed_numero') + '</span><input data-k="n" type="text" maxlength="8" placeholder="' + (i + 1) + '" value="' + esc(c.n) + '"></label>' +
+      '<label class="campo"><span>' + t('ed_nombre') + '</span><input data-k="nombre" type="text" maxlength="80" value="' + esc(c.nombre) + '"></label></div>');
     if (c.tipo !== 'fundido') {
       const de = [...lib.values()].filter(m => m.tipo === c.tipo);
-      h.push('<label class="campo"><span>Archivo</span><select data-k="medio">' +
-        (lib.has(c.medio) ? '' : '<option value="">— elegir —</option>') +
-        opciones(de.map(m => [m.id, m.nombre]), c.medio) + '<option value="__nuevo">agregar archivo…</option></select></label>');
+      h.push('<label class="campo"><span>' + t('ed_archivo') + '</span><select data-k="medio">' +
+        (lib.has(c.medio) ? '' : '<option value="">' + t('ed_elegir') + '</option>') +
+        opciones(de.map(m => [m.id, m.nombre]), c.medio) + '<option value="__nuevo">' + t('ed_agregar_archivo') + '</option></select></label>');
     }
     if (c.tipo === 'video' || c.tipo === 'imagen') {
-      h.push('<div class="fila2"><label class="campo"><span>Superficie</span><select data-k="superficie" data-tipo="num">' +
-        opciones(show.superficies.map(s => [s.id, 'Superficie ' + s.id]), c.superficie) + '</select></label>' +
-        '<label class="campo"><span>Encuadre</span><select data-k="ajuste">' +
-        opciones([['cubrir', 'cubrir'], ['contener', 'contener'], ['estirar', 'estirar']], c.ajuste) + '</select></label></div>');
+      h.push('<div class="fila2"><label class="campo"><span>' + t('ed_superficie') + '</span><select data-k="superficie" data-tipo="num">' +
+        opciones(show.superficies.map(s => [s.id, t('sup_n', { n: s.id })]), c.superficie) + '</select></label>' +
+        '<label class="campo"><span>' + t('ed_encuadre') + '</span><select data-k="ajuste">' +
+        opciones([['cubrir', t('aj_cubrir')], ['contener', t('aj_contener')], ['estirar', t('aj_estirar')]], c.ajuste) + '</select></label></div>');
     }
     if (c.tipo !== 'fundido') {
-      h.push('<div class="fila2"><label class="campo"><span>Entrada (s)</span><input data-k="fadeIn" data-tipo="num" type="number" min="0" max="60" step="0.5" value="' + (+c.fadeIn || 0) + '"></label>' +
-        (c.tipo === 'imagen' ? '<span></span>' : '<label class="check" style="margin-top:28px"><input data-k="loop" data-tipo="bool" type="checkbox"' + (c.loop ? ' checked' : '') + '> repetir</label>') + '</div>');
+      h.push('<div class="fila2"><label class="campo"><span>' + t('ed_entrada') + '</span><input data-k="fadeIn" data-tipo="num" type="number" min="0" max="60" step="0.5" value="' + (+c.fadeIn || 0) + '"></label>' +
+        (c.tipo === 'imagen' ? '<span></span>' : '<label class="check" style="margin-top:28px"><input data-k="loop" data-tipo="bool" type="checkbox"' + (c.loop ? ' checked' : '') + '> ' + t('ed_repetir') + '</label>') + '</div>');
     }
     if (c.tipo === 'video') {
-      h.push('<label class="check"><input data-k="sonido" data-tipo="bool" type="checkbox"' + (c.sonido ? ' checked' : '') + '> usar el sonido del video</label>');
-      if (!c.loop) h.push('<div class="fila2"><label class="campo"><span>Al terminar</span><select data-k="alTerminar">' +
-        opciones([['mantener', 'queda el último cuadro'], ['negro', 'funde a negro']], c.alTerminar) + '</select></label>' +
-        (c.alTerminar === 'negro' ? '<label class="campo"><span>Salida (s)</span><input data-k="fadeOut" data-tipo="num" type="number" min="0" max="60" step="0.5" value="' + (+c.fadeOut || 0) + '"></label>' : '<span></span>') + '</div>');
+      h.push('<label class="check"><input data-k="sonido" data-tipo="bool" type="checkbox"' + (c.sonido ? ' checked' : '') + '> ' + t('ed_sonido') + '</label>');
+      if (!c.loop) h.push('<div class="fila2"><label class="campo"><span>' + t('ed_al_terminar') + '</span><select data-k="alTerminar">' +
+        opciones([['mantener', t('ed_mantener')], ['negro', t('ed_negro')]], c.alTerminar) + '</select></label>' +
+        (c.alTerminar === 'negro' ? '<label class="campo"><span>' + t('ed_salida') + '</span><input data-k="fadeOut" data-tipo="num" type="number" min="0" max="60" step="0.5" value="' + (+c.fadeOut || 0) + '"></label>' : '<span></span>') + '</div>');
     }
     if (c.tipo === 'audio' || (c.tipo === 'video' && c.sonido)) {
-      h.push('<label class="campo"><span>Volumen</span><span class="rango"><input data-k="volumen" data-tipo="num" type="range" min="0" max="1" step="0.05" value="' + (c.volumen == null ? 1 : c.volumen) + '"><b id="volTxt">' + Math.round((c.volumen == null ? 1 : c.volumen) * 100) + '%</b></span></label>');
+      h.push('<label class="campo"><span>' + t('ed_volumen') + '</span><span class="rango"><input data-k="volumen" data-tipo="num" type="range" min="0" max="1" step="0.05" value="' + (c.volumen == null ? 1 : c.volumen) + '"><b id="volTxt">' + Math.round((c.volumen == null ? 1 : c.volumen) * 100) + '%</b></span></label>');
     }
     if (c.tipo === 'fundido') {
-      const objs = [['todo', 'todo'], ['video', 'video e imagen'], ['audio', 'todo el audio']]
-        .concat(show.superficies.length > 1 ? show.superficies.map(s => ['sup:' + s.id, 'superficie ' + s.id]) : [])
-        .concat(show.cues.filter(x => x.tipo !== 'fundido').map(x => ['cue:' + x.id, 'cue ' + numero(x) + ' · ' + (x.nombre || '')]));
-      h.push('<div class="fila2"><label class="campo"><span>Funde</span><select data-k="objetivo">' + opciones(objs, c.objetivo) + '</select></label>' +
-        '<label class="campo"><span>Duración (s)</span><input data-k="dur" data-tipo="num" type="number" min="0" max="60" step="0.5" value="' + (+c.dur || 0) + '"></label></div>');
+      const objs = [['todo', t('obj_todo')], ['video', t('obj_video')], ['audio', t('obj_audio')]]
+        .concat(show.superficies.length > 1 ? show.superficies.map(s => ['sup:' + s.id, t('obj_sup', { n: s.id })]) : [])
+        .concat(show.cues.filter(x => x.tipo !== 'fundido').map(x => ['cue:' + x.id, t('obj_cue', { n: numero(x) }) + ' · ' + (x.nombre || '')]));
+      h.push('<div class="fila2"><label class="campo"><span>' + t('ed_funde') + '</span><select data-k="objetivo">' + opciones(objs, c.objetivo) + '</select></label>' +
+        '<label class="campo"><span>' + t('ed_duracion') + '</span><input data-k="dur" data-tipo="num" type="number" min="0" max="60" step="0.5" value="' + (+c.dur || 0) + '"></label></div>');
       const nv = +c.nivel || 0;
-      h.push('<label class="campo"><span>Hasta el nivel</span><span class="rango"><input data-k="nivel" data-tipo="num" type="range" min="0" max="100" step="5" value="' + nv + '"><b id="nivTxt">' + nv + '%</b></span></label>');
-      h.push('<p class="nota" id="nivNota">' + (nv ? 'Baja (o sube) a ' + nv + ' % y el cue sigue vivo. Otro fundido a 100 % lo regresa.' : 'En 0 % se apaga y se detiene.') + '</p>');
+      h.push('<label class="campo"><span>' + t('ed_nivel') + '</span><span class="rango"><input data-k="nivel" data-tipo="num" type="range" min="0" max="100" step="5" value="' + nv + '"><b id="nivTxt">' + nv + '%</b></span></label>');
+      h.push('<p class="nota" id="nivNota">' + (nv ? t('nivel_vivo', { n: nv }) : t('nivel_cero')) + '</p>');
     }
-    h.push('<label class="campo"><span>Luego</span><select data-k="seguir">' +
-      opciones([['no', 'espera el siguiente GO'], ['con', 'dispara el siguiente junto con este'], ['fin', 'dispara el siguiente al terminar']], c.seguir) + '</select></label>');
-    if (c.seguir !== 'no') h.push('<div class="fila2"><label class="campo"><span>Espera (s)</span><input data-k="espera" data-tipo="num" type="number" min="0" max="600" step="0.5" value="' + (+c.espera || 0) + '"></label><span></span></div>');
-    if (c.seguir === 'fin' && c.loop) h.push('<p class="nota">Un cue que se repite no termina nunca: el siguiente no se disparará solo.</p>');
-    h.push('<div class="pie"><button type="button" class="pildora negra" data-ed="probar">probar</button>' +
+    h.push('<label class="campo"><span>' + t('ed_luego') + '</span><select data-k="seguir">' +
+      opciones([['no', t('seg_no')], ['con', t('seg_con')], ['fin', t('seg_fin')]], c.seguir) + '</select></label>');
+    if (c.seguir !== 'no') h.push('<div class="fila2"><label class="campo"><span>' + t('ed_espera') + '</span><input data-k="espera" data-tipo="num" type="number" min="0" max="600" step="0.5" value="' + (+c.espera || 0) + '"></label><span></span></div>');
+    if (c.seguir === 'fin' && c.loop) h.push('<p class="nota">' + t('loop_aviso') + '</p>');
+    h.push('<div class="pie"><button type="button" class="pildora negra" data-ed="probar">' + t('ed_probar') + '</button>' +
       '<button type="button" class="pildora" data-ed="subir">↑</button><button type="button" class="pildora" data-ed="bajar">↓</button>' +
-      '<button type="button" class="pildora" data-ed="duplicar">duplicar</button><button type="button" class="pildora" data-ed="borrar">borrar</button></div>');
+      '<button type="button" class="pildora" data-ed="duplicar">' + t('ed_duplicar') + '</button><button type="button" class="pildora" data-ed="borrar">' + t('borrar') + '</button></div>');
     $('#hoja').innerHTML = h.join('');
   }
   function cambioEditor(e) {
@@ -547,8 +550,8 @@
     if (k === 'medio' && v === '__nuevo') { cueParaArchivo = c.id; $('#archivos').accept = c.tipo === 'imagen' ? 'image/*' : c.tipo + '/*'; $('#archivos').click(); renderEditor(); return; }
     if (k === 'medio') { const viejo = lib.get(c.medio), nuevo = lib.get(v); if (nuevo && (!c.nombre || (viejo && c.nombre === sinExt(viejo.nombre)))) c.nombre = sinExt(nuevo.nombre); }
     c[k] = v;
-    if (k === 'volumen') { const t = $('#volTxt'); if (t) t.textContent = Math.round(v * 100) + '%'; }
-    if (k === 'nivel') { const t = $('#nivTxt'), n = $('#nivNota'); if (t) t.textContent = v + '%'; if (n) n.textContent = v ? 'Baja (o sube) a ' + v + ' % y el cue sigue vivo. Otro fundido a 100 % lo regresa.' : 'En 0 % se apaga y se detiene.'; }
+    if (k === 'volumen') { const vt = $('#volTxt'); if (vt) vt.textContent = Math.round(v * 100) + '%'; }
+    if (k === 'nivel') { const nt = $('#nivTxt'), n = $('#nivNota'); if (nt) nt.textContent = v + '%'; if (n) n.textContent = v ? t('nivel_vivo', { n: v }) : t('nivel_cero'); }
     guardar(); renderLista(); renderSig(); actualizarProgreso();
     if (show.cues.indexOf(c) === siguiente && (k === 'medio' || k === 'loop' || k === 'sonido')) precargarSiguiente();
     if (e.type === 'change' && ['medio', 'loop', 'sonido', 'alTerminar', 'seguir', 'nombre'].includes(k)) renderEditor();
@@ -578,10 +581,10 @@
     $('#pNombre').value = show.patron.nombre || '';
     $('#pModo').value = show.patron.modo || 'salida';
     if (!show.superficies.some(s => s.id === supSel)) supSel = show.superficies[0].id;
-    $('#supChips').innerHTML = show.superficies.map(s => '<button type="button" data-sup="' + s.id + '"' + (s.id === supSel ? ' class="on"' : '') + '>superficie ' + s.id + '</button>').join('');
+    $('#supChips').innerHTML = show.superficies.map(s => '<button type="button" data-sup="' + s.id + '"' + (s.id === supSel ? ' class="on"' : '') + '>' + t('obj_sup', { n: s.id }) + '</button>').join('');
     $$('#esqBotones button').forEach(b => b.classList.toggle('on', +b.dataset.esq === esqSel));
     const s = supActual(), e = s.esquinas[esqSel];
-    $('#mapeoInfo').textContent = 'esquina ' + (esqSel + 1) + ': ' + Math.round(e[0] * show.resolucion[0]) + ', ' + Math.round(e[1] * show.resolucion[1]) + ' px · salida ' + show.resolucion.join(' × ');
+    $('#mapeoInfo').textContent = t('mapeo_info', { e: esqSel + 1, x: Math.round(e[0] * show.resolucion[0]), y: Math.round(e[1] * show.resolucion[1]), r: show.resolucion.join(' × ') });
     $('#bSupNueva').disabled = show.superficies.length >= 4;
     $('#bSupBorrar').disabled = show.superficies.length <= 1;
     dibujarMapa();
@@ -642,7 +645,7 @@
     else if (el.webkitRequestFullscreen) { try { el.webkitRequestFullscreen(); } catch (e) {} }
     if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
     const ay = $('#ayudaFuncion');
-    ay.textContent = patronOn ? 'toca: quitar el patrón · mantén: salir' : 'toca: GO · dos dedos: fundir todo · mantén: salir';
+    ay.textContent = t(patronOn ? 'ayuda_patron' : 'ayuda_go');
     if (pref.ayuda || patronOn) { ay.style.opacity = '1'; ay.classList.add('ver'); clearTimeout(ayudaT); ayudaT = setTimeout(() => { ay.style.opacity = '0'; setTimeout(() => ay.classList.remove('ver'), 800); }, 3000); }
     enviarConfig(); dibujarMapa();
   }
@@ -678,7 +681,7 @@
     document.body.classList.toggle('sala', !!pref.sala);
     document.documentElement.style.background = pref.sala ? '#0a0a0a' : '#ffffff';
     const mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.content = pref.sala ? '#0a0a0a' : '#ffffff';
-    const b = $('#bTema'); if (b) b.textContent = pref.sala ? 'claro' : 'oscuro';
+    const b = $('#bTema'); if (b) b.textContent = t(pref.sala ? 'tema_claro' : 'tema_oscuro');
     const c = $('#aSala'); if (c) c.checked = !!pref.sala;
   }
   function renderAjustes() {
@@ -688,6 +691,7 @@
     $('#aSala').checked = !!pref.sala;
     $('#aAyuda').checked = !!pref.ayuda;
     $('#version').textContent = VERSION;
+    $('#aIdioma').value = I.idioma();
   }
   function exportar() {
     for (const c of show.cues) { const m = lib.get(c.medio); if (m) show.nombresMedios[c.medio] = m.nombre; }
@@ -698,7 +702,7 @@
     a.download = (show.nombre || 'show').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.aqlite.json';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    aviso('Show exportado (sin los archivos: llévalos aparte)');
+    aviso(t('exportado'));
   }
   async function importar(f) {
     try {
@@ -713,8 +717,8 @@
       const faltan = show.cues.filter(c => c.tipo !== 'fundido' && !lib.has(c.medio)).length;
       siguiente = 0; supSel = show.superficies[0].id;
       guardar(); todo();
-      aviso(faltan ? 'Show importado · faltan archivos en ' + faltan + ' cues: agrégalos en medios y se enlazan solos' : 'Show importado');
-    } catch (e) { aviso('Ese archivo no es un show de aQLite'); }
+      aviso(faltan ? t('importado_faltan', { n: faltan }) : t('importado'));
+    } catch (e) { aviso(t('no_es_show')); }
   }
   function todo() { enviarConfig(); render(); renderMedios(); renderMapeo(); renderAjustes(); precargarSiguiente(); }
 
@@ -746,7 +750,7 @@
     g.beginPath(); g.arc(640, 360, 150, 0, Math.PI * 2); g.stroke();
     g.fillStyle = '#b4f000'; g.font = 'bold 56px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
     [[60, 60], [1220, 60], [1220, 660], [60, 660]].forEach((p, i) => g.fillText(String(i + 1), p[0], p[1]));
-    g.font = 'bold 28px "Courier New", monospace'; g.fillText('CARTA DE MAPEO · 1280 × 720', 640, 360);
+    g.font = 'bold 28px "Courier New", monospace'; g.fillText(t('ej_carta_txt'), 640, 360);
     return aBlob(c);
   }
   function pulso() { // 16 s que se repiten sin costura
@@ -777,17 +781,17 @@
       rec.onstop = () => { vivo = false; ok(partes.length ? new Blob(partes, { type: tipo.split(';')[0] }) : null); };
       const cuadro = () => {
         if (!vivo) return;
-        const t = (performance.now() - t0) / 1000;
+        const tt = (performance.now() - t0) / 1000;
         g.fillStyle = '#000'; g.fillRect(0, 0, 1280, 720);
         for (let i = 0; i < 24; i++) {
-          const x = (i * 53.3 + t * 120 * (1 + (i % 3) * 0.4)) % 1400 - 60;
+          const x = (i * 53.3 + tt * 120 * (1 + (i % 3) * 0.4)) % 1400 - 60;
           g.fillStyle = i % 4 === 0 ? '#b4f000' : 'rgba(255,255,255,' + (0.15 + (i % 5) * 0.08) + ')';
           g.fillRect(x, 0, 6 + (i % 4) * 10, 720);
         }
-        const r = 140 + 60 * Math.sin(t * 2);
+        const r = 140 + 60 * Math.sin(tt * 2);
         g.strokeStyle = '#b4f000'; g.lineWidth = 6; g.beginPath(); g.arc(640, 360, r, 0, Math.PI * 2); g.stroke();
         g.fillStyle = '#fff'; g.font = 'bold 64px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('SEÑAL', 640, 360);
+        g.fillText(t('ej_senal_txt'), 640, 360);
         requestAnimationFrame(cuadro);
       };
       cuadro();
@@ -797,12 +801,12 @@
     });
   }
   async function cargarEjemplo() {
-    if (show.cues.length && !confirm('¿Reemplazar el show actual por el ejemplo? Tus archivos se quedan en medios.')) return;
-    aviso('Preparando el ejemplo…');
+    if (show.cues.length && !confirm(t('conf_ejemplo'))) return;
+    aviso(t('preparando'));
     const piezas = [
       ['carta-de-mapeo.png', 'imagen', await cartaMapeo()],
-      ['resonancias.png', 'imagen', await imagenTexto('#b4f000', '#000', 'RESONANCIAS', 'cues, fundidos y mapeo en tu teléfono')],
-      ['aqlite.png', 'imagen', await imagenTexto('#ffffff', '#000', 'AQLITE', 'toca GO, dos dedos funden todo')],
+      ['resonancias.png', 'imagen', await imagenTexto('#b4f000', '#000', 'RESONANCIAS', t('ej_sub1'))],
+      ['aqlite.png', 'imagen', await imagenTexto('#ffffff', '#000', 'AQLITE', t('ej_sub2'))],
       ['pulso.wav', 'audio', pulso()]
     ];
     const ids = {};
@@ -812,19 +816,19 @@
     for (const m of lib.values()) if (!antes.has(m.id)) ids[m.nombre] = m.id;
     const mk = (tipo, medio, extra) => Object.assign(nuevoCue(tipo, ids[medio]), extra || {});
     show = showNuevo();
-    show.nombre = 'Ejemplo Resonancias';
+    show.nombre = t('ej_show');
     show.cues = [
-      mk('imagen', 'carta-de-mapeo.png', { nombre: 'Carta de mapeo', fadeIn: 0 }),
-      mk('audio', 'pulso.wav', { nombre: 'Pulso', loop: true, fadeIn: 3, volumen: 0.6 }),
+      mk('imagen', 'carta-de-mapeo.png', { nombre: t('ej_carta'), fadeIn: 0 }),
+      mk('audio', 'pulso.wav', { nombre: t('ej_pulso'), loop: true, fadeIn: 3, volumen: 0.6 }),
       mk('imagen', 'resonancias.png', { nombre: 'Resonancias', fadeIn: 2 }),
-      mk('fundir-audio', null, { nombre: 'Bajar pulso a 30 %', dur: 3, nivel: 30 }),
+      mk('fundir-audio', null, { nombre: t('ej_bajar'), dur: 3, nivel: 30 }),
       mk('imagen', 'aqlite.png', { nombre: 'aQLite', fadeIn: 2, seguir: 'fin', espera: 4 }),
       mk('fundir-audio', null, { dur: 5, seguir: 'con', espera: 2 }),
       mk('fundir-video', null, { dur: 3 })
     ];
     siguiente = 0; supSel = 1;
     guardar(); todo();
-    aviso('Ejemplo listo · grabando un video de prueba (6 s)…');
+    aviso(t('grabando'));
     const v = await videoEjemplo(6);
     if (v) {
       const ext = v.type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
@@ -832,14 +836,14 @@
       const antes2 = new Set(lib.keys());
       await agregarArchivos([f]);
       const id = [...lib.keys()].find(k => !antes2.has(k));
-      if (id && show.nombre === 'Ejemplo Resonancias') {
-        const i = show.cues.findIndex(c => c.nombre === 'Bajar pulso a 30 %');
-        show.cues.splice(i < 0 ? show.cues.length : i, 0, Object.assign(nuevoCue('video', id), { nombre: 'Señal', loop: true, fadeIn: 1.5, sonido: false }));
+      if (id && show.nombre === t('ej_show')) {
+        const i = show.cues.findIndex(c => c.nombre === t('ej_bajar'));
+        show.cues.splice(i < 0 ? show.cues.length : i, 0, Object.assign(nuevoCue('video', id), { nombre: t('ej_senal'), loop: true, fadeIn: 1.5, sonido: false }));
         if (siguiente > i && i >= 0) siguiente++;
         guardar(); render(); precargarSiguiente();
       }
-      aviso('Ejemplo listo · pulsa GO');
-    } else aviso('Ejemplo listo · pulsa GO');
+      aviso(t('ejemplo_listo'));
+    } else aviso(t('ejemplo_listo'));
   }
 
   // ---------- avisos ----------
@@ -860,6 +864,16 @@
   $('#pNombre').addEventListener('input', e => { show.patron.nombre = e.target.value; guardar(); if (patronOn) enviarPatron(); });
   $('#pModo').addEventListener('change', e => { show.patron.modo = e.target.value; guardar(); if (patronOn) enviarPatron(); });
   $('#bSalida').addEventListener('click', abrirSalida);
+  function cambiarIdioma(l) {
+    pref.idioma = I.idioma(l); guardarPref();
+    I.aplicar(); aplicarPref(); todo(); renderInstalar();
+    if (editId) renderEditor();
+    if (patronOn) enviarPatron();
+    if (remota) aSalida({ t: 'idioma', lang: pref.idioma });
+    aviso(t('idioma_cambiado'));
+  }
+  $('#bIdioma').addEventListener('click', () => cambiarIdioma(I.idioma() === 'es' ? 'en' : 'es'));
+  $('#aIdioma').addEventListener('change', e => cambiarIdioma(e.target.value));
   $('#bTema').addEventListener('click', () => { pref.sala = !pref.sala; guardarPref(); aplicarPref(); });
 
   $$('.pestanas button').forEach(b => b.addEventListener('click', () => {
@@ -900,10 +914,10 @@
   });
   $('#listaMedios').addEventListener('click', async e => {
     const bc = e.target.closest('[data-cue]'), bb = e.target.closest('[data-borrar]');
-    if (bc) { const m = lib.get(bc.dataset.cue); if (m) { agregarCue(m.tipo, m.id, false); aviso('Cue agregado al final'); } }
+    if (bc) { const m = lib.get(bc.dataset.cue); if (m) { agregarCue(m.tipo, m.id, false); aviso(t('cue_agregado')); } }
     if (bb) {
       const id = bb.dataset.borrar, usado = show.cues.some(c => c.medio === id);
-      if (usado && !confirm('Este archivo lo usan uno o más cues. ¿Borrarlo de todos modos?')) return;
+      if (usado && !confirm(t('conf_borrar_medio'))) return;
       await quitarMedio(id); guardar(); renderMedios(); render();
     }
   });
@@ -925,7 +939,7 @@
   $('#bSupReset').addEventListener('click', () => { supActual().esquinas = ESQ_DEF.map(p => p.slice()); guardar(); enviarConfig(); renderMapeo(); });
   $('#bSupBorrar').addEventListener('click', () => {
     if (show.superficies.length <= 1) return;
-    if (!confirm('¿Borrar la superficie ' + supSel + '? Sus cues pasarán a la primera superficie.')) return;
+    if (!confirm(t('conf_borrar_sup', { n: supSel }))) return;
     show.superficies = show.superficies.filter(s => s.id !== supSel);
     const primera = show.superficies[0].id;
     for (const c of show.cues) { if (c.superficie === supSel) c.superficie = primera; if (c.objetivo === 'sup:' + supSel) c.objetivo = 'todo'; }
@@ -941,17 +955,17 @@
   $('#bImportar').addEventListener('click', () => $('#archivoShow').click());
   $('#archivoShow').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) importar(f); });
   $('#bNuevo').addEventListener('click', () => {
-    if (!confirm('¿Empezar un show nuevo? La lista de cues actual se borra (tus archivos se quedan).')) return;
+    if (!confirm(t('conf_nuevo'))) return;
     enviar({ t: 'panico', seg: 0 }); cancelarTimers(); corriendo.clear();
     show = showNuevo(); siguiente = 0; supSel = 1; guardar(); todo();
   });
   $('#bLimpiar').addEventListener('click', async () => {
     const usados = new Set(show.cues.map(c => c.medio));
     const sobran = [...lib.keys()].filter(id => !usados.has(id));
-    if (!sobran.length) { aviso('No hay archivos sin usar'); return; }
-    if (!confirm('¿Borrar ' + sobran.length + ' archivos que no usa ningún cue?')) return;
+    if (!sobran.length) { aviso(t('sin_sobrantes')); return; }
+    if (!confirm(t('conf_limpiar', { n: sobran.length }))) return;
     for (const id of sobran) await quitarMedio(id);
-    renderMedios(); aviso(sobran.length + ' archivos borrados');
+    renderMedios(); aviso(t('borrados', { n: sobran.length }));
   });
 
   $('#hoja').addEventListener('input', cambioEditor);
@@ -981,7 +995,7 @@
     $('#instalarTexto').hidden = ya;
   }
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptInstalar = e; renderInstalar(); });
-  addEventListener('appinstalled', () => { promptInstalar = null; aviso('aQLite quedó instalada'); renderInstalar(); });
+  addEventListener('appinstalled', () => { promptInstalar = null; aviso(t('instalada_ok')); renderInstalar(); });
   $('#bInstalar').addEventListener('click', async () => {
     if (!promptInstalar) return;
     promptInstalar.prompt();
@@ -993,6 +1007,7 @@
 
   // ---------- arranque ----------
   async function iniciar() {
+    I.aplicar();
     aplicarPref();
     try {
       await DB.abrir();
@@ -1000,7 +1015,7 @@
       for (const m of todos || []) { lib.set(m.id, m); motor.recibir({ t: 'medio', id: m.id, tipo: m.tipo, blob: m.blob }); }
     } catch (e) {
       dbFalla = true;
-      aviso('Este navegador no guarda archivos: tendrás que agregarlos en cada sesión');
+      aviso(t('sin_db'));
     }
     reenlazar();
     try { siguiente = Math.max(0, Math.min(show.cues.length, +sessionStorage.getItem('aqlite.siguiente') || 0)); } catch (e) { siguiente = 0; }

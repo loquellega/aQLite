@@ -47,9 +47,9 @@
 <header class="barra">
   <span class="izq"><a href="https://espacioresonancias.com" target="_blank" rel="noopener">resonancias ↗</a></span>
   <b class="marca">aqlite</b>
-  <span class="der"><button type="button" id="bTema" class="mini" title="Cambiar entre interfaz clara y oscura">oscuro</button><button type="button" id="bSalida" class="mini" title="Abrir la ventana de salida para el videoproyector">salida ↗</button></span>
+  <span class="der"><button type="button" id="bIdioma" class="mini" data-i18n="b_idioma" data-i18n-title="t_idioma" title="Switch to English" lang="en">EN</button><button type="button" id="bTema" class="mini" title="Cambiar entre interfaz clara y oscura" data-i18n-title="t_tema">oscuro</button><button type="button" id="bSalida" class="mini" title="Abrir la ventana de salida para el videoproyector" data-i18n-title="t_salida">salida ↗</button></span>
 </header>
-<div class="banda" id="banda" aria-live="polite">AQLITE · LISTO</div>
+<div class="banda" id="banda" aria-live="polite" data-i18n="aviso_listo">AQLITE · LISTO</div>
 
 <main class="app">
   <section class="escena">
@@ -58,15 +58,15 @@
       <svg id="mapa" class="mapa" aria-hidden="true"></svg>
       <div id="vistaMsg" class="vista-msg"></div>
       <div id="gestos" class="gestos" aria-hidden="true"></div>
-      <div id="ayudaFuncion" class="ayuda-funcion">toca: GO · dos dedos: fundir todo · mantén: salir</div>
+      <div id="ayudaFuncion" class="ayuda-funcion" data-i18n="ayuda_go">toca: GO · dos dedos: fundir todo · mantén: salir</div>
     </div>
     <div class="transporte">
       <button type="button" id="bGo" class="go">GO</button>
       <div class="trans-der">
-        <button type="button" id="bAlto" class="pildora">detener todo</button>
-        <button type="button" id="bPausa" class="pildora">pausa</button>
-        <button type="button" id="bPatron" class="pildora" title="Patrón de prueba para alinear el proyector">patrón</button>
-        <button type="button" id="bFuncion" class="pildora" title="La vista ocupa toda la pantalla; ideal con el teléfono conectado al proyector">función</button>
+        <button type="button" id="bAlto" class="pildora" data-i18n="b_alto">detener todo</button>
+        <button type="button" id="bPausa" class="pildora" data-i18n="pausa">pausa</button>
+        <button type="button" id="bPatron" class="pildora" title="Patrón de prueba para alinear el proyector" data-i18n-title="t_patron" data-i18n="patron">patrón</button>
+        <button type="button" id="bFuncion" class="pildora" title="La vista ocupa toda la pantalla; ideal con el teléfono conectado al proyector" data-i18n-title="t_funcion" data-i18n="b_funcion">función</button>
       </div>
     </div>
     <div class="sig" id="sig"></div>
@@ -74,141 +74,143 @@
 
   <section class="panel">
     <nav class="pestanas" role="tablist">
-      <button type="button" role="tab" data-p="cues" class="on">cues</button>
-      <button type="button" role="tab" data-p="medios">medios</button>
-      <button type="button" role="tab" data-p="mapeo">mapeo</button>
-      <button type="button" role="tab" data-p="ajustes">ajustes</button>
+      <button type="button" role="tab" data-p="cues" class="on" data-i18n="tab_cues">cues</button>
+      <button type="button" role="tab" data-p="medios" data-i18n="tab_medios">medios</button>
+      <button type="button" role="tab" data-p="mapeo" data-i18n="tab_mapeo">mapeo</button>
+      <button type="button" role="tab" data-p="ajustes" data-i18n="tab_ajustes">ajustes</button>
     </nav>
 
     <div class="pagina on" id="p-cues">
       <ol class="cues" id="listaCues"></ol>
       <div class="vacio" id="cuesVacio">
-        <p class="rotulo">// para empezar</p>
-        <p>Agrega tus videos, imágenes y audios en <b>medios</b>, o carga el ejemplo para jugar de inmediato.</p>
-        <button type="button" class="pildora negra" data-accion="ejemplo">cargar ejemplo</button>
-        <p class="nota">Herramienta experimental en proceso de creación: úsala bajo tu propio riesgo y ensaya antes de una función. Más en <b>ajustes</b>.</p>
+        <p class="rotulo" data-i18n="r_empezar">// para empezar</p>
+        <p data-i18n="empezar_txt">Agrega tus videos, imágenes y audios en <b>medios</b>, o carga el ejemplo para jugar de inmediato.</p>
+        <button type="button" class="pildora negra" data-accion="ejemplo" data-i18n="b_ejemplo">cargar ejemplo</button>
+        <p class="nota" data-i18n="aviso_corto">Herramienta experimental en proceso de creación: úsala bajo tu propio riesgo y ensaya antes de una función. Más en <b>ajustes</b>.</p>
       </div>
       <div class="agregar">
-        <span class="rotulo">// nuevo cue</span>
-        <button type="button" class="pildora" data-nuevo="video">+ video</button>
-        <button type="button" class="pildora" data-nuevo="imagen">+ imagen</button>
-        <button type="button" class="pildora" data-nuevo="audio">+ audio</button>
-        <button type="button" class="pildora" data-nuevo="fundir-audio">+ fundir audio</button>
-        <button type="button" class="pildora" data-nuevo="fundir-video">+ fundir video</button>
-        <button type="button" class="pildora" data-nuevo="fundido">+ fundir todo</button>
+        <span class="rotulo" data-i18n="r_nuevo_cue">// nuevo cue</span>
+        <button type="button" class="pildora" data-nuevo="video" data-i18n="n_video">+ video</button>
+        <button type="button" class="pildora" data-nuevo="imagen" data-i18n="n_imagen">+ imagen</button>
+        <button type="button" class="pildora" data-nuevo="audio" data-i18n="n_audio">+ audio</button>
+        <button type="button" class="pildora" data-nuevo="fundir-audio" data-i18n="n_fundir_audio_b">+ fundir audio</button>
+        <button type="button" class="pildora" data-nuevo="fundir-video" data-i18n="n_fundir_video_b">+ fundir video</button>
+        <button type="button" class="pildora" data-nuevo="fundido" data-i18n="n_fundir_todo_b">+ fundir todo</button>
       </div>
     </div>
 
     <div class="pagina" id="p-medios">
       <div class="fila-acciones">
-        <button type="button" class="pildora negra" id="bAgregarMedios">agregar archivos</button>
+        <button type="button" class="pildora negra" id="bAgregarMedios" data-i18n="b_agregar_medios">agregar archivos</button>
         <span class="gris" id="espacio"></span>
       </div>
-      <p class="nota">Los archivos se quedan en este navegador; nada se sube a internet. Para el teléfono funcionan mejor videos H.264 (.mp4) de 720p.</p>
+      <p class="nota" data-i18n="nota_medios">Los archivos se quedan en este navegador; nada se sube a internet. Para el teléfono funcionan mejor videos H.264 (.mp4) de 720p.</p>
       <ul class="medios" id="listaMedios"></ul>
     </div>
 
     <div class="pagina" id="p-mapeo">
       <div class="tarjeta">
-        <p class="rotulo">// patrón de prueba</p>
-        <label class="campo"><span>Nombre en el patrón</span><input type="text" id="pNombre" maxlength="60" placeholder="p. ej. Teatro de la Danza · proyector 1"></label>
-        <label class="campo"><span>Dónde se dibuja</span><select id="pModo"><option value="salida">salida completa (para enfocar y encuadrar el proyector)</option><option value="superficies">en cada superficie (para revisar el mapeo)</option></select></label>
-        <button type="button" class="pildora negra" id="bPatron2">mostrar patrón</button>
-        <p class="nota">Con el patrón encendido, el siguiente GO solo lo quita; el GO que sigue ya dispara cues.</p>
+        <p class="rotulo" data-i18n="r_patron">// patrón de prueba</p>
+        <label class="campo"><span data-i18n="pat_nombre">Nombre en el patrón</span><input type="text" id="pNombre" maxlength="60" placeholder="p. ej. Teatro de la Danza · proyector 1" data-i18n-placeholder="ph_patron"></label>
+        <label class="campo"><span data-i18n="pat_donde">Dónde se dibuja</span><select id="pModo"><option value="salida" data-i18n="pat_salida">salida completa (para enfocar y encuadrar el proyector)</option><option value="superficies" data-i18n="pat_superficies">en cada superficie (para revisar el mapeo)</option></select></label>
+        <button type="button" class="pildora negra" id="bPatron2" data-i18n="mostrar_patron">mostrar patrón</button>
+        <p class="nota" data-i18n="pat_nota">Con el patrón encendido, el siguiente GO solo lo quita; el GO que sigue ya dispara cues.</p>
       </div>
-      <p class="nota">Arrastra las esquinas en la vista, o elige una esquina y afínala con las flechas. Las guías se ven en la salida mientras estás aquí.</p>
+      <p class="nota" data-i18n="mapeo_nota">Arrastra las esquinas en la vista, o elige una esquina y afínala con las flechas. Las guías se ven en la salida mientras estás aquí.</p>
       <div class="sup-chips" id="supChips"></div>
       <div class="esq" id="esqBotones">
-        <button type="button" data-esq="0">1 · sup. izq.</button>
-        <button type="button" data-esq="1">2 · sup. der.</button>
-        <button type="button" data-esq="3">4 · inf. izq.</button>
-        <button type="button" data-esq="2">3 · inf. der.</button>
+        <button type="button" data-esq="0" data-i18n="esq1">1 · sup. izq.</button>
+        <button type="button" data-esq="1" data-i18n="esq2">2 · sup. der.</button>
+        <button type="button" data-esq="3" data-i18n="esq4">4 · inf. izq.</button>
+        <button type="button" data-esq="2" data-i18n="esq3">3 · inf. der.</button>
       </div>
       <div class="flechas">
-        <button type="button" data-mover="0,-1" aria-label="arriba">↑</button>
-        <button type="button" data-mover="-1,0" aria-label="izquierda">←</button>
-        <button type="button" data-mover="1,0" aria-label="derecha">→</button>
-        <button type="button" data-mover="0,1" aria-label="abajo">↓</button>
-        <label class="paso"><input type="checkbox" id="pasoGrande"> pasos de 10 px</label>
+        <button type="button" data-mover="0,-1" aria-label="arriba" data-i18n-aria-label="al_arriba">↑</button>
+        <button type="button" data-mover="-1,0" aria-label="izquierda" data-i18n-aria-label="al_izq">←</button>
+        <button type="button" data-mover="1,0" aria-label="derecha" data-i18n-aria-label="al_der">→</button>
+        <button type="button" data-mover="0,1" aria-label="abajo" data-i18n-aria-label="al_abajo">↓</button>
+        <label class="paso"><input type="checkbox" id="pasoGrande"><span data-i18n="paso10"> pasos de 10 px</span></label>
       </div>
       <div class="fila-acciones">
-        <button type="button" class="pildora" id="bSupNueva">+ superficie</button>
-        <button type="button" class="pildora" id="bSupReset">restablecer</button>
-        <button type="button" class="pildora" id="bSupBorrar">borrar superficie</button>
+        <button type="button" class="pildora" id="bSupNueva" data-i18n="b_sup_nueva">+ superficie</button>
+        <button type="button" class="pildora" id="bSupReset" data-i18n="b_sup_reset">restablecer</button>
+        <button type="button" class="pildora" id="bSupBorrar" data-i18n="b_sup_borrar">borrar superficie</button>
       </div>
       <p class="nota gris" id="mapeoInfo"></p>
     </div>
 
     <div class="pagina" id="p-ajustes">
-      <label class="campo"><span>Nombre del show</span><input type="text" id="aNombre" maxlength="80"></label>
-      <label class="campo"><span>Resolución de salida</span>
-        <select id="aRes"><option value="1280x720">1280 × 720 (recomendada en teléfono)</option><option value="1920x1080">1920 × 1080</option></select></label>
-      <label class="campo"><span>Detener todo funde en (s)</span><input type="number" id="aAlto" min="0" max="10" step="0.5"></label>
-      <label class="check"><input type="checkbox" id="aSala"> Interfaz oscura de bajo contraste (para trabajar en la sala)</label>
-      <label class="check"><input type="checkbox" id="aAyuda"> Mostrar la ayuda de gestos al entrar en función</label>
+      <label class="campo"><span>Idioma · Language</span><select id="aIdioma"><option value="es">Español</option><option value="en">English</option></select></label>
+      <label class="campo"><span data-i18n="a_nombre">Nombre del show</span><input type="text" id="aNombre" maxlength="80"></label>
+      <label class="campo"><span data-i18n="a_res">Resolución de salida</span>
+        <select id="aRes"><option value="1280x720" data-i18n="a_res720">1280 × 720 (recomendada en teléfono)</option><option value="1920x1080">1920 × 1080</option></select></label>
+      <label class="campo"><span data-i18n="a_alto">Detener todo funde en (s)</span><input type="number" id="aAlto" min="0" max="10" step="0.5"></label>
+      <label class="check"><input type="checkbox" id="aSala"><span data-i18n="a_sala"> Interfaz oscura de bajo contraste (para trabajar en la sala)</span></label>
+      <label class="check"><input type="checkbox" id="aAyuda"><span data-i18n="a_ayuda"> Mostrar la ayuda de gestos al entrar en función</span></label>
       <div class="fila-acciones">
-        <button type="button" class="pildora" id="bExportar">exportar show ↓</button>
-        <button type="button" class="pildora" id="bImportar">importar show</button>
-        <button type="button" class="pildora" data-accion="ejemplo">cargar ejemplo</button>
-        <button type="button" class="pildora" id="bNuevo">show nuevo</button>
-        <button type="button" class="pildora" id="bLimpiar">borrar medios sin usar</button>
+        <button type="button" class="pildora" id="bExportar" data-i18n="b_exportar">exportar show ↓</button>
+        <button type="button" class="pildora" id="bImportar" data-i18n="b_importar">importar show</button>
+        <button type="button" class="pildora" data-accion="ejemplo" data-i18n="b_ejemplo">cargar ejemplo</button>
+        <button type="button" class="pildora" id="bNuevo" data-i18n="b_nuevo">show nuevo</button>
+        <button type="button" class="pildora" id="bLimpiar" data-i18n="b_limpiar">borrar medios sin usar</button>
       </div>
       <div class="tarjeta" id="tInstalar">
-        <p class="rotulo">// instalar</p>
-        <p id="instalarTexto">Instálala en la pantalla de inicio: abre sin barras del navegador, sin internet y la pantalla no se apaga en función.</p>
-        <button type="button" class="pildora negra" id="bInstalar" hidden>instalar aQLite</button>
-        <p class="nota" id="instalarIOS" hidden>En iPhone o iPad: abre esta página en Safari, toca <b>Compartir</b> (el cuadro con la flecha) y elige <b>Agregar a pantalla de inicio</b>.</p>
-        <p class="nota" id="instalada" hidden>Ya está instalada en este aparato.</p>
+        <p class="rotulo" data-i18n="r_instalar">// instalar</p>
+        <p id="instalarTexto" data-i18n="instalar_txt">Instálala en la pantalla de inicio: abre sin barras del navegador, sin internet y la pantalla no se apaga en función.</p>
+        <button type="button" class="pildora negra" id="bInstalar" hidden data-i18n="b_instalar">instalar aQLite</button>
+        <p class="nota" id="instalarIOS" hidden data-i18n="instalar_ios">En iPhone o iPad: abre esta página en Safari, toca <b>Compartir</b> (el cuadro con la flecha) y elige <b>Agregar a pantalla de inicio</b>.</p>
+        <p class="nota" id="instalada" hidden data-i18n="instalada">Ya está instalada en este aparato.</p>
       </div>
       <div class="tarjeta">
-        <p class="rotulo">// cómo se usa</p>
-        <p><b>En el teléfono:</b> conecta el teléfono al proyector con su adaptador HDMI (o duplica la pantalla por AirPlay), gíralo en horizontal y pulsa <b>función</b>. La vista ocupa toda la pantalla: un toque es GO, dos dedos funden todo, mantener presionado regresa a la lista. Instálala en la pantalla de inicio para que no aparezcan las barras del navegador.</p>
-        <p><b>En la computadora:</b> pulsa <b>salida ↗</b>, haz clic en la ventana nueva, arrástrala al proyector y ponla en pantalla completa (F). La barra espaciadora es GO y Esc detiene todo.</p>
-        <p><b>Teclas:</b> espacio GO · Esc detener todo · ↑ ↓ elegir el siguiente · P pausa.</p>
+        <p class="rotulo" data-i18n="r_uso">// cómo se usa</p>
+        <p data-i18n="uso_tel"><b>En el teléfono:</b> conecta el teléfono al proyector con su adaptador HDMI (o duplica la pantalla por AirPlay), gíralo en horizontal y pulsa <b>función</b>. La vista ocupa toda la pantalla: un toque es GO, dos dedos funden todo, mantener presionado regresa a la lista. Instálala en la pantalla de inicio para que no aparezcan las barras del navegador.</p>
+        <p data-i18n="uso_pc"><b>En la computadora:</b> pulsa <b>salida ↗</b>, haz clic en la ventana nueva, arrástrala al proyector y ponla en pantalla completa (F). La barra espaciadora es GO y Esc detiene todo.</p>
+        <p data-i18n="uso_teclas"><b>Teclas:</b> espacio GO · Esc detener todo · ↑ ↓ elegir el siguiente · P pausa.</p>
       </div>
       <details class="tarjeta plegable">
-        <summary><span class="rotulo">// para qué sirve</span></summary>
-        <p>aQLite es primero un juguete para aprender: arma una lista de cues, dispara con GO, prueba fundidos, encadena secuencias y mapea superficies sobre un proyector, todo desde el teléfono.</p>
+        <summary><span class="rotulo" data-i18n="r_sirve">// para qué sirve</span></summary>
+        <p data-i18n="sirve_1">aQLite es primero un juguete para aprender: arma una lista de cues, dispara con GO, prueba fundidos, encadena secuencias y mapea superficies sobre un proyector, todo desde el teléfono.</p>
         <ul>
-          <li><b>Aprender y enseñar</b> la lógica de una función multimedia en talleres y clases.</li>
-          <li><b>Bocetar y ensayar:</b> probar una idea de proyección en el espacio real antes de montarla con el equipo definitivo.</li>
-          <li><b>Funciones pequeñas:</b> lecturas dramatizadas, piezas cortas de danza o teatro, presentaciones, instalaciones breves y muestras de proceso.</li>
+          <li data-i18n="sirve_a"><b>Aprender y enseñar</b> la lógica de una función multimedia en talleres y clases.</li>
+          <li data-i18n="sirve_b"><b>Bocetar y ensayar:</b> probar una idea de proyección en el espacio real antes de montarla con el equipo definitivo.</li>
+          <li data-i18n="sirve_c"><b>Funciones pequeñas:</b> lecturas dramatizadas, piezas cortas de danza o teatro, presentaciones, instalaciones breves y muestras de proceso.</li>
         </ul>
-        <p><b>No está pensada para</b> producciones grandes, varios proyectores con imágenes distintas, sincronía con las consolas de luces o sonido de la sala, ni funciones largas que no admiten fallas. Para eso hace falta un servidor de medios profesional.</p>
+        <p data-i18n="sirve_no"><b>No está pensada para</b> producciones grandes, varios proyectores con imágenes distintas, sincronía con las consolas de luces o sonido de la sala, ni funciones largas que no admiten fallas. Para eso hace falta un servidor de medios profesional.</p>
       </details>
       <details class="tarjeta plegable">
-        <summary><span class="rotulo">// en una función pequeña</span></summary>
+        <summary><span class="rotulo" data-i18n="r_funcion">// en una función pequeña</span></summary>
         <ul class="lista-check">
-          <li><b>Un aparato dedicado</b> solo a la función, con la app instalada en la pantalla de inicio.</li>
-          <li><b>Conectado a la corriente</b> y por <b>cable HDMI</b>; el cable es más estable que AirPlay.</li>
-          <li><b>No molestar activado</b> y sin notificaciones; con cable puedes usar el modo avión para que ninguna llamada interrumpa.</li>
-          <li><b>Brillo fijo</b> y el teléfono en horizontal antes de entrar en función.</li>
-          <li><b>Archivos ligeros:</b> video H.264 (.mp4) a 720p, cargados desde antes; nada se descarga durante la función.</li>
-          <li><b>Patrón de prueba</b> para alinear el proyector antes de abrir sala.</li>
-          <li><b>Ensayo completo</b> con el mismo aparato, los mismos archivos y el mismo proyector.</li>
-          <li><b>Respaldo:</b> exporta el show y guarda tus archivos en otro aparato, listo para tomar el relevo.</li>
+          <li data-i18n="f_1"><b>Un aparato dedicado</b> solo a la función, con la app instalada en la pantalla de inicio.</li>
+          <li data-i18n="f_2"><b>Conectado a la corriente</b> y por <b>cable HDMI</b>; el cable es más estable que AirPlay.</li>
+          <li data-i18n="f_3"><b>No molestar activado</b> y sin notificaciones; con cable puedes usar el modo avión para que ninguna llamada interrumpa.</li>
+          <li data-i18n="f_4"><b>Brillo fijo</b> y el teléfono en horizontal antes de entrar en función.</li>
+          <li data-i18n="f_5"><b>Archivos ligeros:</b> video H.264 (.mp4) a 720p, cargados desde antes; nada se descarga durante la función.</li>
+          <li data-i18n="f_6"><b>Patrón de prueba</b> para alinear el proyector antes de abrir sala.</li>
+          <li data-i18n="f_7"><b>Ensayo completo</b> con el mismo aparato, los mismos archivos y el mismo proyector.</li>
+          <li data-i18n="f_8"><b>Respaldo:</b> exporta el show y guarda tus archivos en otro aparato, listo para tomar el relevo.</li>
         </ul>
       </details>
       <details class="tarjeta plegable aviso-legal" open>
-        <summary><span class="rotulo">// aviso</span></summary>
-        <p>aQLite es una herramienta experimental en proceso de creación. Se ofrece gratis y tal como está, sin garantía de ningún tipo. Úsala bajo tu propio riesgo: ni el autor ni Espacio Resonancias se hacen responsables de fallas, pérdidas de archivos o contratiempos durante un ensayo o una función. Ensaya siempre antes y ten un plan B.</p>
+        <summary><span class="rotulo" data-i18n="r_aviso">// aviso</span></summary>
+        <p data-i18n="aviso_txt">aQLite es una herramienta experimental en proceso de creación. Se ofrece gratis y tal como está, sin garantía de ningún tipo. Úsala bajo tu propio riesgo: ni el autor ni Espacio Resonancias se hacen responsables de fallas, pérdidas de archivos o contratiempos durante un ensayo o una función. Ensaya siempre antes y ten un plan B.</p>
       </details>
       <div class="tarjeta creditos" id="creditos">
-        <p class="rotulo">// acerca de</p>
-        <p><b>aQLite</b> <span id="version"></span> · edición para Espacio Resonancias. Una versión ligera de aurigaQ para jugar con cues, fundidos y mapeo, resultado de más de una década y media de investigación en multimedia escénica.</p>
-        <p>Diseño, investigación y desarrollo: Héctor Cruz Juárez — <a href="https://hectorcruz.com.mx" target="_blank" rel="noopener">https://hectorcruz.com.mx</a><br>Colección Alchemy of Meaning.</p>
-        <p class="gris">Software libre GPL-3.0 · <a href="https://github.com/loquellega/aQLite" target="_blank" rel="noopener">código en GitHub ↗</a></p>
+        <p class="rotulo" data-i18n="r_acerca">// acerca de</p>
+        <p data-i18n="acerca_txt"><b>aQLite</b> <span id="version"></span> · edición para Espacio Resonancias. Una versión ligera de aurigaQ para jugar con cues, fundidos y mapeo, resultado de más de una década y media de investigación en multimedia escénica.</p>
+        <p data-i18n="creditos">Diseño, investigación y desarrollo: Héctor Cruz Juárez — <a href="https://hectorcruz.com.mx" target="_blank" rel="noopener">https://hectorcruz.com.mx</a><br>Colección Alchemy of Meaning.</p>
+        <p class="gris" data-i18n="licencia">Software libre GPL-3.0 · <a href="https://github.com/loquellega/aQLite" target="_blank" rel="noopener">código en GitHub ↗</a></p>
       </div>
     </div>
   </section>
 </main>
 
 <div class="hoja-fondo" id="hojaFondo"></div>
-<aside class="hoja" id="hoja" aria-label="Editar cue"></aside>
+<aside class="hoja" id="hoja" aria-label="Editar cue" data-i18n-aria-label="al_editar"></aside>
 <div class="aviso" id="aviso" role="status"></div>
 <input type="file" id="archivos" accept="video/*,audio/*,image/*" multiple hidden>
 <input type="file" id="archivoShow" accept=".json,.aqlite,application/json" hidden>
 
+<script src="i18n.js"></script>
 <script src="motor.js"></script>
 <script src="app.js"></script>
 </body>
