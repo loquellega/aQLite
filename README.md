@@ -8,12 +8,13 @@ aQLite es una lista de cues de audio y video con mapeo sencillo que funciona en 
 
 **Usar en línea:** https://loquellega.github.io/aQLite/
 
-Versión **v0.1**.
+Versión **v0.2**.
 
 ## Qué hace
 
 - **Cues** de video, imagen, audio y fundido, con un botón GO grande.
 - **Fundidos** de entrada y de salida para imagen y sonido; un video nuevo funde sobre el anterior en su superficie.
+- **Cues de fundido:** *fundir audio* (incluye el sonido de los videos), *fundir video* y *fundir todo*, cada uno con su duración en segundos; también pueden fundir una superficie o un cue específico.
 - **Secuencias:** cada cue puede disparar el siguiente junto con él o al terminar, con espera en segundos.
 - **Mapeo de cuatro esquinas** para hasta cuatro superficies, arrastrando en la vista o afinando con flechas por píxel.
 - **Modo función** en el teléfono: la vista ocupa toda la pantalla. Un toque es GO, dos dedos funden todo, mantener presionado regresa a la lista.
@@ -68,9 +69,9 @@ Para correrla en local: `python3 -m http.server` dentro de la carpeta y abre `ht
 
 aQLite is an audio and video cue list with simple projection mapping that runs in a phone's browser. It is a lightweight edition of [aurigaQ](https://github.com/loquellega/aurigaq), made as a gift for the Espacio Resonancias community: a tool to play with and learn how a sequence of cues, fades and surfaces comes together on a projector. It is the result of more than a decade and a half of research in multimedia for the performing arts.
 
-**Use it online:** https://loquellega.github.io/aQLite/ · Version **v0.1**.
+**Use it online:** https://loquellega.github.io/aQLite/ · Version **v0.2**.
 
-**What it does:** video, image, audio and fade cues with a big GO button; fade in and out for picture and sound; auto-follow (with the next cue, or when this one ends, with a wait time); four-corner mapping for up to four surfaces; a full-screen show mode on the phone (tap for GO, two fingers to fade everything, long press to go back); an output window on a computer; works offline with no server, files stay in the browser; a built-in example; show export and import as `.aqlite.json`, relinking files by name.
+**What it does:** video, image, audio and fade cues (fade audio, fade video, fade all, each with its own duration) with a big GO button; fade in and out for picture and sound; auto-follow (with the next cue, or when this one ends, with a wait time); four-corner mapping for up to four surfaces; a full-screen show mode on the phone (tap for GO, two fingers to fade everything, long press to go back); an output window on a computer; works offline with no server, files stay in the browser; a built-in example; show export and import as `.aqlite.json`, relinking files by name.
 
 **How to use it.** On a phone: add your files in *medios*, build the list in *cues*, connect the phone to the projector (HDMI adapter or AirPlay mirroring), turn it landscape and press *función*. Install it on the home screen to hide the browser bars. On a computer: press *salida ↗*, click the new window to enable audio and video, drag it to the projector and press F for full screen. Space is GO, Esc stops everything (twice cuts with no fade), ↑ ↓ choose the next cue, P pauses.
 

@@ -429,6 +429,8 @@
         else if (obj.indexOf('sup:') === 0) si = a.sup === +obj.slice(4);
         else if (obj.indexOf('cue:') === 0) si = a.cue.id === obj.slice(4);
         if (si) this.fundir(r, seg);
+        // fundir audio también baja el sonido de los videos, sin tocar su imagen
+        else if (obj === 'audio' && a.tipo === 'video' && a.cue.sonido && a.e && !a.saliendo) this.rampa(a.e, null, 0, seg);
       }
       const a = { run, cue, e: null, tipo: 'fundido', sup: null, inicio: performance.now(), saliendo: true, timers: [] };
       this.activos.set(run, a);

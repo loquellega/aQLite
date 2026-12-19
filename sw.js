@@ -1,6 +1,6 @@
 /* aQLite · service worker: guarda la app para que abra sin internet.
    Los medios no pasan por aquí: viven en IndexedDB. */
-const VERSION = 'aqlite-v0.1';
+const VERSION = 'aqlite-v0.2';
 const BASE = ['./', 'index.html', 'salida.html', 'estilo.css', 'app.js', 'motor.js', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(BASE)).then(() => self.skipWaiting()));

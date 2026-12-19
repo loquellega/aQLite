@@ -8,7 +8,7 @@
 */
 (function () {
   'use strict';
-  const VERSION = 'v0.1';
+  const VERSION = 'v0.2';
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
   const uid = () => Math.random().toString(36).slice(2, 9);
@@ -172,6 +172,15 @@
   const sinExt = n => String(n || '').replace(/\.[^.]+$/, '');
 
   function nuevoCue(tipo, medioId) {
+    // atajos: fundir audio y fundir video son cues de fundido con su objetivo ya puesto
+    if (tipo === 'fundir-audio' || tipo === 'fundir-video') {
+      const f = nuevoCue('fundido');
+      const audio = tipo === 'fundir-audio';
+      f.objetivo = audio ? 'audio' : 'video';
+      f.nombre = audio ? 'Fundir audio' : 'Fundir video';
+      f.dur = 3;
+      return f;
+    }
     const c = { id: uid(), n: '', nombre: '', tipo, medio: null, superficie: supSel || 1, ajuste: 'cubrir',
       fadeIn: tipo === 'audio' ? 1 : 0.5, fadeOut: 1, loop: false, sonido: true, volumen: 1, alTerminar: 'mantener',
       objetivo: 'todo', dur: 2, seguir: 'no', espera: 0 };
@@ -267,7 +276,7 @@
   function detalleCue(c) {
     const p = [];
     if (c.tipo === 'fundido') {
-      p.push('fundido ' + (+c.dur || 0) + ' s');
+      p.push('fundido de ' + (+c.dur || 0) + ' s');
       p.push(textoObjetivo(c.objetivo));
     } else {
       const m = lib.get(c.medio);
@@ -281,8 +290,8 @@
   }
   function textoObjetivo(o) {
     if (!o || o === 'todo') return 'todo';
-    if (o === 'video') return 'solo imagen';
-    if (o === 'audio') return 'solo sonido';
+    if (o === 'video') return 'video e imagen';
+    if (o === 'audio') return 'audio (también el sonido de los videos)';
     if (o.indexOf('sup:') === 0) return 'superficie ' + o.slice(4);
     if (o.indexOf('cue:') === 0) { const c = cuePorId(o.slice(4)); return c ? 'cue ' + numero(c) : 'cue borrado'; }
     return o;
@@ -456,7 +465,7 @@
       h.push('<label class="campo"><span>Volumen</span><span class="rango"><input data-k="volumen" data-tipo="num" type="range" min="0" max="1" step="0.05" value="' + (c.volumen == null ? 1 : c.volumen) + '"><b id="volTxt">' + Math.round((c.volumen == null ? 1 : c.volumen) * 100) + '%</b></span></label>');
     }
     if (c.tipo === 'fundido') {
-      const objs = [['todo', 'todo'], ['video', 'solo imagen'], ['audio', 'solo sonido']]
+      const objs = [['todo', 'todo'], ['video', 'video e imagen'], ['audio', 'audio (también el sonido de los videos)']]
         .concat(show.superficies.length > 1 ? show.superficies.map(s => ['sup:' + s.id, 'superficie ' + s.id]) : [])
         .concat(show.cues.filter(x => x.tipo !== 'fundido').map(x => ['cue:' + x.id, 'cue ' + numero(x) + ' · ' + (x.nombre || '')]));
       h.push('<div class="fila2"><label class="campo"><span>Funde</span><select data-k="objetivo">' + opciones(objs, c.objetivo) + '</select></label>' +
@@ -744,7 +753,8 @@
       mk('audio', 'pulso.wav', { nombre: 'Pulso', loop: true, fadeIn: 3, volumen: 0.6 }),
       mk('imagen', 'resonancias.png', { nombre: 'Resonancias', fadeIn: 2 }),
       mk('imagen', 'aqlite.png', { nombre: 'aQLite', fadeIn: 2, seguir: 'fin', espera: 4 }),
-      mk('fundido', null, { nombre: 'Fundir todo', dur: 4 })
+      mk('fundir-audio', null, { dur: 5, seguir: 'con', espera: 2 }),
+      mk('fundir-video', null, { dur: 3 })
     ];
     siguiente = 0; supSel = 1;
     guardar(); todo();
@@ -799,7 +809,7 @@
   $('#listaCues').addEventListener('dblclick', e => { const li = e.target.closest('.cue'); if (li) abrirEditor(li.dataset.id); });
   $$('[data-nuevo]').forEach(b => b.addEventListener('click', () => {
     const tipo = b.dataset.nuevo;
-    if (tipo !== 'fundido' && ![...lib.values()].some(m => m.tipo === tipo)) {
+    if (['video', 'imagen', 'audio'].includes(tipo) && ![...lib.values()].some(m => m.tipo === tipo)) {
       const c = agregarCue(tipo, null, false);
       cueParaArchivo = c.id;
       $('#archivos').accept = tipo === 'imagen' ? 'image/*' : tipo + '/*';
