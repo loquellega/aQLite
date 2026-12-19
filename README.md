@@ -1,2 +1,88 @@
-# aQLite
-AV sever on mobile 
+# aQLite · edición Resonancias
+
+![aQLite en el teléfono](docs/capturas/01-principal.png)
+
+**Español** · [English](#english)
+
+aQLite es una lista de cues de audio y video con mapeo sencillo que funciona en el navegador del teléfono. Es una versión ligera de [aurigaQ](https://github.com/loquellega/aurigaq), hecha para regalar a la comunidad de Espacio Resonancias: una herramienta para jugar y entender cómo se arma una secuencia de cues, fundidos y superficies sobre un videoproyector. Es el resultado de más de una década y media de investigación en multimedia escénica.
+
+**Usar en línea:** https://loquellega.github.io/aQLite/
+
+Versión **v0.1**.
+
+## Qué hace
+
+- **Cues** de video, imagen, audio y fundido, con un botón GO grande.
+- **Fundidos** de entrada y de salida para imagen y sonido; un video nuevo funde sobre el anterior en su superficie.
+- **Secuencias:** cada cue puede disparar el siguiente junto con él o al terminar, con espera en segundos.
+- **Mapeo de cuatro esquinas** para hasta cuatro superficies, arrastrando en la vista o afinando con flechas por píxel.
+- **Modo función** en el teléfono: la vista ocupa toda la pantalla. Un toque es GO, dos dedos funden todo, mantener presionado regresa a la lista.
+- **Ventana de salida** en la computadora, para arrastrarla al proyector.
+- **Sin internet y sin servidor:** los archivos se guardan en el navegador (IndexedDB) y nunca se suben. Se instala como app en la pantalla de inicio.
+- **Ejemplo incluido:** carta de mapeo, imágenes, un pulso sonoro y un video generados en la misma app para probar de inmediato.
+- Exporta e importa el show como `.aqlite.json`; al importarlo en otro aparato, los cues buscan sus archivos por nombre.
+
+## Cómo se usa
+
+**En el teléfono.** Abre la app, agrega tus archivos en *medios* (o carga el ejemplo) y arma la lista en *cues*. Conecta el teléfono al proyector con su adaptador HDMI, o duplica la pantalla por AirPlay. Gíralo en horizontal y pulsa *función*. Conviene instalarla en la pantalla de inicio para que no aparezcan las barras del navegador.
+
+**En la computadora.** Pulsa *salida ↗*, haz clic en la ventana nueva para activar el audio y el video, arrástrala al proyector y pulsa F para pantalla completa. La barra espaciadora es GO y Esc detiene todo (dos veces seguidas corta sin fundido).
+
+**Teclas:** espacio GO · Esc detener todo · ↑ ↓ elegir el siguiente · P pausa.
+
+**Archivos recomendados:** video H.264 en `.mp4` a 1280 × 720, imágenes PNG o JPG, audio MP3, M4A o WAV.
+
+## Cómo está hecho
+
+Lo más importante es que no se trabe. Por eso no hay bucle de dibujo: los videos e imágenes son elementos del navegador, deformados con una sola transformación CSS (`matrix3d`) por superficie, y el compositor del sistema hace el trabajo. Los fundidos son transiciones CSS y rampas de WebAudio. Cada superficie tiene una sola capa visible, el siguiente cue se precarga, y los elementos de video y audio se reciclan en un grupo pequeño que se desbloquea con el primer toque para que los cues automáticos suenen también en iPhone.
+
+| Archivo | Qué es |
+|---|---|
+| `index.html`, `app.js`, `estilo.css` | interfaz: lista, medios, mapeo y ajustes |
+| `motor.js` | motor de salida, el mismo en el teléfono y en la ventana de salida |
+| `salida.html` | ventana de salida para el proyector |
+| `sw.js`, `manifest.webmanifest` | app instalable y sin conexión |
+
+Para correrla en local: `python3 -m http.server` dentro de la carpeta y abre `http://localhost:8000`.
+
+### Límites conocidos
+
+- En iPhone, la web no puede usar el proyector como una segunda pantalla independiente: se duplica la pantalla del teléfono, por eso existe el modo función.
+- En iPhone el volumen depende de WebAudio; si el teléfono está en modo silencio puede no sonar.
+- Los archivos muy pesados ocupan espacio del navegador; en *ajustes* puedes borrar los que no usa ningún cue.
+
+## Capturas / Screenshots
+
+| | | |
+|---|---|---|
+| ![](docs/capturas/01-principal.png) | ![](docs/capturas/02-editor.png) | ![](docs/capturas/03-mapeo.png) |
+| Lista de cues y vista / Cue list and preview | Editor de cue / Cue editor | Mapeo de cuatro esquinas / Four-corner mapping |
+| ![](docs/capturas/04-medios.png) | ![](docs/capturas/05-ajustes.png) | ![](docs/capturas/06-funcion.png) |
+| Medios / Media | Ajustes / Settings | Modo función en horizontal / Show mode, landscape |
+| ![](docs/capturas/07-escritorio-sala.png) | ![](docs/capturas/08-salida-mapeada.png) | |
+| Escritorio en modo sala / Desktop, dark mode | Ventana de salida mapeada / Mapped output window | |
+
+---
+
+## English
+
+aQLite is an audio and video cue list with simple projection mapping that runs in a phone's browser. It is a lightweight edition of [aurigaQ](https://github.com/loquellega/aurigaq), made as a gift for the Espacio Resonancias community: a tool to play with and learn how a sequence of cues, fades and surfaces comes together on a projector. It is the result of more than a decade and a half of research in multimedia for the performing arts.
+
+**Use it online:** https://loquellega.github.io/aQLite/ · Version **v0.1**.
+
+**What it does:** video, image, audio and fade cues with a big GO button; fade in and out for picture and sound; auto-follow (with the next cue, or when this one ends, with a wait time); four-corner mapping for up to four surfaces; a full-screen show mode on the phone (tap for GO, two fingers to fade everything, long press to go back); an output window on a computer; works offline with no server, files stay in the browser; a built-in example; show export and import as `.aqlite.json`, relinking files by name.
+
+**How to use it.** On a phone: add your files in *medios*, build the list in *cues*, connect the phone to the projector (HDMI adapter or AirPlay mirroring), turn it landscape and press *función*. Install it on the home screen to hide the browser bars. On a computer: press *salida ↗*, click the new window to enable audio and video, drag it to the projector and press F for full screen. Space is GO, Esc stops everything (twice cuts with no fade), ↑ ↓ choose the next cue, P pauses.
+
+**How it is built.** Stability first: there is no render loop. Videos and images are browser elements warped by one CSS `matrix3d` transform per surface, so the system compositor does the work. Fades are CSS transitions and WebAudio ramps. Each surface keeps one visible layer, the next cue is preloaded, and media elements are recycled from a small pool unlocked by the first tap so auto-follow cues also play sound on iPhone.
+
+## Licencia / License
+
+GPL-3.0. Ver / see [LICENSE](LICENSE).
+
+## Créditos / Credits
+
+Diseño, investigación y desarrollo: Héctor Cruz Juárez — https://hectorcruz.com.mx  
+Colección Alchemy of Meaning.
+
+Edición para / Edition for Espacio Resonancias — https://espacioresonancias.com

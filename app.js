@@ -1,0 +1,910 @@
+/*
+  aQLite · interfaz
+  Lista de cues, medios, mapeo y ajustes. Le manda órdenes al motor: el de esta misma
+  pantalla (teléfono, modo función) o el de la ventana de salida (computadora).
+  Parte de la colección Alchemy of Meaning (Alquimia del Significado).
+  © 2026 Héctor Cruz Juárez · https://hectorcruz.com.mx
+  Software libre bajo licencia GPL-3.0-or-later.
+*/
+(function () {
+  'use strict';
+  const VERSION = 'v0.1';
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const CLAVE = 'aqlite.show.v1', CLAVE_PREF = 'aqlite.pref.v1';
+  const ESQ_DEF = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const NOMBRE_TIPO = { video: 'video', imagen: 'imagen', audio: 'audio', fundido: 'fundido' };
+
+  // ---------- archivos en el navegador (IndexedDB) ----------
+  const DB = {
+    db: null,
+    abrir() {
+      return new Promise((ok, mal) => {
+        if (!window.indexedDB) return mal(new Error('sin IndexedDB'));
+        const r = indexedDB.open('aqlite', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('medios', { keyPath: 'id' });
+        r.onsuccess = () => { this.db = r.result; ok(); };
+        r.onerror = () => mal(r.error);
+      });
+    },
+    tx(modo, fn) {
+      return new Promise((ok, mal) => {
+        if (!this.db) return mal(new Error('sin base'));
+        const t = this.db.transaction('medios', modo);
+        const req = fn(t.objectStore('medios'));
+        t.oncomplete = () => ok(req && req.result);
+        t.onerror = () => mal(t.error);
+        t.onabort = () => mal(t.error);
+      });
+    },
+    poner(o) { return this.tx('readwrite', s => s.put({ id: o.id, nombre: o.nombre, tipo: o.tipo, blob: o.blob, dur: o.dur, tam: o.tam })); },
+    todos() { return this.tx('readonly', s => s.getAll()); },
+    borrar(id) { return this.tx('readwrite', s => s.delete(id)); }
+  };
+
+  // ---------- estado ----------
+  function showNuevo() {
+    return { formato: 'aqlite/1', nombre: 'Mi show', resolucion: [1280, 720], alto: 1,
+      superficies: [{ id: 1, esquinas: ESQ_DEF.map(p => p.slice()) }], cues: [], nombresMedios: {} };
+  }
+  function leer() { try { const s = JSON.parse(localStorage.getItem(CLAVE)); return s && s.formato === 'aqlite/1' ? s : null; } catch (e) { return null; } }
+  let show = leer() || showNuevo();
+  let pref = { sala: false, ayuda: true };
+  try { Object.assign(pref, JSON.parse(localStorage.getItem(CLAVE_PREF)) || {}); } catch (e) {}
+
+  const lib = new Map();         // id → { id, nombre, tipo, blob, dur, tam, url }
+  const corriendo = new Map();   // run → { cueId, t, dur, saliendo, loop }
+  let siguiente = 0, runSeq = 0, pausado = false, funcion = false, listo = false;
+  let supSel = show.superficies[0].id, esqSel = 0, pestana = 'cues', editId = null;
+  let caja = { s: 1, tx: 0, ty: 0, W: 1280, H: 720 };
+  let ultimoAlto = 0, wake = null, dbFalla = false, cueParaArchivo = null;
+
+  let guardarT = 0;
+  function guardar() {
+    clearTimeout(guardarT);
+    guardarT = setTimeout(() => {
+      for (const c of show.cues) { const m = lib.get(c.medio); if (m) show.nombresMedios[c.medio] = m.nombre; }
+      try { localStorage.setItem(CLAVE, JSON.stringify(show)); } catch (e) {}
+    }, 250);
+  }
+  function guardarPref() { try { localStorage.setItem(CLAVE_PREF, JSON.stringify(pref)); } catch (e) {} }
+
+  // ---------- temporizadores que respetan la pausa ----------
+  const timers = new Set();
+  function temporizar(fn, seg) {
+    const t = { rest: Math.max(0, +seg || 0) * 1000, id: 0, t0: 0 };
+    t.arrancar = () => { t.t0 = performance.now(); t.id = setTimeout(() => { timers.delete(t); fn(); }, t.rest); };
+    t.pausar = () => { clearTimeout(t.id); t.rest = Math.max(0, t.rest - (performance.now() - t.t0)); };
+    timers.add(t);
+    if (!pausado) t.arrancar();
+  }
+  function cancelarTimers() { for (const t of timers) clearTimeout(t.id); timers.clear(); }
+
+  // ---------- motores: local y ventana de salida ----------
+  const motor = new window.AQLMotor($('#motorRaiz'), { on: m => deMotor(m, 'local') });
+  const canal = 'BroadcastChannel' in window ? new BroadcastChannel('aqlite') : null;
+  let remota = false, salidaActiva = false, vivoT = 0;
+
+  function aSalida(m) { if (!canal) return; m.de = 'control'; try { canal.postMessage(m); } catch (e) {} }
+  function enviar(m) { if (remota) aSalida(m); else motor.recibir(m); }
+  function enviarConfig() {
+    const m = { t: 'config', resolucion: show.resolucion, superficies: show.superficies };
+    motor.recibir(Object.assign({}, m, { guias: { on: false } }));
+    if (remota) aSalida(Object.assign({}, m, { guias: { on: pestana === 'mapeo' && !funcion, sel: supSel } }));
+  }
+  function enviarMedio(m) {
+    motor.recibir({ t: 'medio', id: m.id, tipo: m.tipo, blob: m.blob });
+    if (remota) aSalida({ t: 'medio', id: m.id, tipo: m.tipo, blob: m.blob });
+  }
+
+  if (canal) canal.onmessage = ev => {
+    const m = ev.data;
+    if (!m || m.de !== 'salida' || !listo) return;
+    if (m.t === 'hola') { conectarSalida(true); return; }
+    if (m.t === 'vivo') { vivoT = performance.now(); if (!remota) conectarSalida(true); return; }
+    if (m.t === 'adios') { desconectarSalida(); return; }
+    if (m.t === 'activa') { salidaActiva = true; vivoT = performance.now(); actualizarVista(); return; }
+    if (m.t === 'tecla') { if (m.k === 'go') go(); else if (m.k === 'alto') detenerTodo(); return; }
+    if (remota) deMotor(m, 'salida');
+  };
+
+  function conectarSalida(reenviar) {
+    const era = remota;
+    remota = true; vivoT = performance.now();
+    if (!era) { motor.recibir({ t: 'panico', seg: 0 }); corriendo.clear(); cancelarTimers(); }
+    if (reenviar || !era) {
+      for (const m of lib.values()) aSalida({ t: 'medio', id: m.id, tipo: m.tipo, blob: m.blob });
+      enviarConfig();
+      if (pausado) aSalida({ t: 'pausa', on: true });
+      precargarSiguiente();
+    }
+    if (!era) aviso('Salida conectada');
+    actualizarVista(); render();
+  }
+  function desconectarSalida() {
+    if (!remota) return;
+    remota = false; salidaActiva = false;
+    corriendo.clear(); cancelarTimers();
+    aviso('Se cerró la ventana de salida: la imagen regresa a esta pantalla');
+    enviarConfig(); precargarSiguiente(); actualizarVista(); render();
+  }
+  setInterval(() => {
+    if (!remota) return;
+    aSalida({ t: 'vivo' });
+    if (performance.now() - vivoT > 3500) desconectarSalida();
+  }, 1000);
+
+  function abrirSalida() {
+    despertar();
+    const w = window.open('salida.html', 'aqlite-salida', 'popup=yes,width=960,height=540');
+    if (!w) { aviso('El navegador bloqueó la ventana: permite ventanas emergentes'); return; }
+    try { w.focus(); } catch (e) {}
+  }
+
+  function deMotor(m, fuente) {
+    if (m.t === 'caja') { if (fuente === 'local') { caja = m.caja; dibujarMapa(); } return; }
+    if ((fuente === 'local') === remota) return; // solo escucha al motor que tiene la imagen
+    switch (m.t) {
+      case 'estado':
+        for (const e of m.activos) { const c = corriendo.get(e.run); if (c) Object.assign(c, e); }
+        actualizarProgreso();
+        break;
+      case 'fin': {
+        const c = cuePorId(m.cueId);
+        if (c && c.seguir === 'fin') temporizar(() => seguirDesde(c), c.espera);
+        break;
+      }
+      case 'libre':
+        corriendo.delete(m.run); actualizarProgreso(); renderBanda();
+        break;
+      case 'error': aviso(m.texto || 'Error'); break;
+      case 'bloqueado':
+        aviso(remota ? 'Haz clic en la ventana de salida para activar el sonido' : 'Toca GO otra vez para activar el sonido');
+        break;
+    }
+  }
+
+  // ---------- cues ----------
+  const cuePorId = id => show.cues.find(c => c.id === id);
+  const numero = (c, i) => c.n || String((i == null ? show.cues.indexOf(c) : i) + 1);
+  const sinExt = n => String(n || '').replace(/\.[^.]+$/, '');
+
+  function nuevoCue(tipo, medioId) {
+    const c = { id: uid(), n: '', nombre: '', tipo, medio: null, superficie: supSel || 1, ajuste: 'cubrir',
+      fadeIn: tipo === 'audio' ? 1 : 0.5, fadeOut: 1, loop: false, sonido: true, volumen: 1, alTerminar: 'mantener',
+      objetivo: 'todo', dur: 2, seguir: 'no', espera: 0 };
+    if (tipo === 'fundido') c.nombre = 'Fundir todo';
+    else {
+      let m = medioId ? lib.get(medioId) : null;
+      if (!m) { const usados = new Set(show.cues.map(x => x.medio)); const de = [...lib.values()].filter(x => x.tipo === tipo); m = de.find(x => !usados.has(x.id)) || de[de.length - 1]; }
+      if (m) { c.medio = m.id; c.nombre = sinExt(m.nombre); }
+      else c.nombre = 'Nuevo ' + tipo;
+    }
+    return c;
+  }
+  function agregarCue(tipo, medioId, abrir) {
+    const c = nuevoCue(tipo, medioId);
+    show.cues.push(c);
+    guardar(); render(); precargarSiguiente();
+    if (abrir) abrirEditor(c.id);
+    const el = document.querySelector('.cue[data-id="' + c.id + '"]');
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+    return c;
+  }
+
+  function paraMotor(c) { return JSON.parse(JSON.stringify(c)); }
+
+  function go() {
+    despertar();
+    if (pausado) { alternarPausa(); return; }
+    const c = show.cues[siguiente];
+    if (!c) { aviso('Fin de la lista: elige un cue para seguir'); return; }
+    siguiente++;
+    disparar(c);
+    render(); precargarSiguiente(); seguirVisible();
+  }
+  function disparar(c) {
+    const run = ++runSeq;
+    corriendo.set(run, { cueId: c.id, t: 0, dur: 0 });
+    enviar({ t: 'go', cue: paraMotor(c), run });
+    if (c.seguir === 'con') temporizar(() => seguirDesde(c), c.espera);
+    renderBanda(); actualizarProgreso();
+  }
+  function seguirDesde(c) {
+    const i = show.cues.indexOf(c);
+    if (i < 0) return;
+    const nx = show.cues[i + 1];
+    if (!nx || siguiente !== i + 1) return; // si ya avanzaste a mano, no se repite
+    siguiente = i + 2;
+    disparar(nx);
+    render(); precargarSiguiente(); seguirVisible();
+  }
+  function precargarSiguiente() {
+    const c = show.cues[siguiente];
+    if (c && c.tipo !== 'fundido' && lib.has(c.medio)) enviar({ t: 'precargar', cue: paraMotor(c) });
+  }
+  function detenerTodo() {
+    despertar();
+    cancelarTimers();
+    const ahora = performance.now();
+    let seg = ahora - ultimoAlto < 1500 ? 0 : (+show.alto || 0);
+    ultimoAlto = ahora;
+    if (pausado) { seg = 0; pausado = false; enviar({ t: 'panico', seg: 0 }); enviar({ t: 'pausa', on: false }); }
+    else enviar({ t: 'panico', seg });
+    aviso(seg ? 'Fundiendo todo en ' + seg + ' s · otra vez para cortar' : 'Todo detenido');
+    render();
+  }
+  function alternarPausa() {
+    pausado = !pausado;
+    enviar({ t: 'pausa', on: pausado });
+    for (const t of timers) { if (pausado) t.pausar(); else t.arrancar(); }
+    render();
+  }
+  function elegir(i) {
+    siguiente = Math.max(0, Math.min(show.cues.length, i));
+    render(); precargarSiguiente(); seguirVisible();
+  }
+  function seguirVisible() {
+    const c = show.cues[siguiente];
+    const el = c && document.querySelector('.cue[data-id="' + c.id + '"]');
+    if (el && el.scrollIntoView && pestana === 'cues') el.scrollIntoView({ block: 'nearest' });
+  }
+
+  // ---------- despertar: audio, elementos y pantalla encendida ----------
+  function despertar() {
+    motor.desbloquear();
+    if ('wakeLock' in navigator && !wake) {
+      navigator.wakeLock.request('screen').then(w => { wake = w; w.addEventListener('release', () => { wake = null; }); }).catch(() => {});
+    }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && runSeq) despertar(); });
+
+  // ---------- render ----------
+  function render() { renderLista(); renderSig(); renderBanda(); renderTransporte(); actualizarProgreso(); }
+
+  function detalleCue(c) {
+    const p = [];
+    if (c.tipo === 'fundido') {
+      p.push('fundido ' + (+c.dur || 0) + ' s');
+      p.push(textoObjetivo(c.objetivo));
+    } else {
+      const m = lib.get(c.medio);
+      p.push(NOMBRE_TIPO[c.tipo]);
+      p.push(m ? esc(m.nombre) : '<span class="falta">falta el archivo</span>');
+      if (c.tipo !== 'audio' && show.superficies.length > 1) p.push('S' + c.superficie);
+      if (+c.fadeIn) p.push('entra ' + (+c.fadeIn) + ' s');
+      if (c.loop) p.push('⟳');
+    }
+    return p.join(' · ');
+  }
+  function textoObjetivo(o) {
+    if (!o || o === 'todo') return 'todo';
+    if (o === 'video') return 'solo imagen';
+    if (o === 'audio') return 'solo sonido';
+    if (o.indexOf('sup:') === 0) return 'superficie ' + o.slice(4);
+    if (o.indexOf('cue:') === 0) { const c = cuePorId(o.slice(4)); return c ? 'cue ' + numero(c) : 'cue borrado'; }
+    return o;
+  }
+
+  function renderLista() {
+    const ol = $('#listaCues');
+    const vivos = new Set([...corriendo.values()].map(r => r.cueId));
+    ol.innerHTML = show.cues.map((c, i) =>
+      '<li class="cue' + (i === siguiente ? ' siguiente' : '') + (vivos.has(c.id) ? ' vivo' : '') + '" data-id="' + c.id + '" data-i="' + i + '">' +
+      '<span class="n">' + esc(numero(c, i)) + '</span>' +
+      '<span class="txt"><div class="nom">' + esc(c.nombre || '(sin nombre)') +
+      (c.seguir !== 'no' ? ' <span class="seguir">' + (c.seguir === 'con' ? '↳ CON' : '↳ AL TERMINAR') + (+c.espera ? ' +' + (+c.espera) + 's' : '') + '</span>' : '') +
+      '</div><div class="det">' + detalleCue(c) + '</div></span>' +
+      '<button type="button" class="ed" aria-label="editar cue ' + esc(numero(c, i)) + '">✎</button>' +
+      '<span class="barra-prog"><i></i></span></li>').join('');
+    $('#cuesVacio').style.display = show.cues.length ? 'none' : '';
+  }
+  function actualizarProgreso() {
+    const por = new Map();
+    for (const r of corriendo.values()) {
+      let k = r.dur > 0 ? (r.t / r.dur) : (r.saliendo ? 1 : 0);
+      if (r.loop && r.dur > 0) k = (r.t % r.dur) / r.dur;
+      por.set(r.cueId, Math.max(por.get(r.cueId) || 0, Math.min(1, k)));
+    }
+    for (const li of $$('#listaCues .cue')) {
+      const k = por.get(li.dataset.id);
+      li.classList.toggle('vivo', k != null);
+      li.querySelector('.barra-prog i').style.width = k != null ? (Math.max(0.02, k) * 100).toFixed(1) + '%' : '0';
+    }
+  }
+  function renderSig() {
+    const c = show.cues[siguiente];
+    $('#sig').innerHTML = c ? 'siguiente: <b>' + esc(numero(c)) + ' · ' + esc(c.nombre || '') + '</b>' : (show.cues.length ? 'fin de la lista' : '');
+  }
+  function renderBanda() {
+    const p = ['aqlite', remota ? 'salida: ventana' + (salidaActiva ? '' : ' (sin activar)') : 'salida: esta pantalla'];
+    p.push(corriendo.size + (corriendo.size === 1 ? ' activo' : ' activos'));
+    if (pausado) p.push('en pausa');
+    $('#banda').textContent = p.join(' · ').toUpperCase();
+  }
+  function renderTransporte() {
+    $('#bPausa').textContent = pausado ? 'reanudar' : 'pausa';
+    $('#bPausa').classList.toggle('on', pausado);
+    $('#bSalida').classList.toggle('on', remota);
+    $('#bSalida').textContent = remota ? 'salida ●' : 'salida ↗';
+  }
+  function actualizarVista() {
+    $('#vista').classList.toggle('remota', remota);
+    $('#vistaMsg').textContent = remota ? ('La imagen está en la ventana de salida' + (salidaActiva ? '' : ' · haz clic en ella para activarla')) : '';
+    renderBanda(); renderTransporte(); enviarConfig();
+  }
+
+  // ---------- medios ----------
+  function tipoDe(f) {
+    const t = f.type || '';
+    if (t.indexOf('video') === 0) return 'video';
+    if (t.indexOf('audio') === 0) return 'audio';
+    if (t.indexOf('image') === 0) return 'imagen';
+    const e = (f.name.split('.').pop() || '').toLowerCase();
+    if (['mp4', 'mov', 'm4v', 'webm'].includes(e)) return 'video';
+    if (['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'].includes(e)) return 'audio';
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(e)) return 'imagen';
+    return null;
+  }
+  function duracion(blob, tipo) {
+    if (tipo === 'imagen') return Promise.resolve(0);
+    return new Promise(ok => {
+      const el = document.createElement(tipo === 'audio' ? 'audio' : 'video');
+      const url = URL.createObjectURL(blob);
+      let hecho = false;
+      const fin = d => { if (hecho) return; hecho = true; el.removeAttribute('src'); try { el.load(); } catch (e) {} URL.revokeObjectURL(url); ok(isFinite(d) ? d : 0); };
+      el.preload = 'metadata'; el.muted = true;
+      el.onloadedmetadata = () => fin(el.duration);
+      el.onerror = () => fin(0);
+      setTimeout(() => fin(0), 5000);
+      el.src = url;
+    });
+  }
+  async function agregarArchivos(files, paraCue) {
+    let n = 0, ultimo = null;
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    for (const f of files) {
+      const tipo = tipoDe(f);
+      if (!tipo) { aviso('No reconozco el archivo ' + f.name); continue; }
+      const m = { id: uid(), nombre: f.name, tipo, blob: f, tam: f.size, dur: await duracion(f, tipo) };
+      lib.set(m.id, m); enviarMedio(m); n++; ultimo = m;
+      if (!dbFalla) { try { await DB.poner(m); } catch (e) { dbFalla = true; aviso('No hay espacio para guardar: el archivo solo dura esta sesión'); } }
+    }
+    const re = reenlazar();
+    if (paraCue && ultimo) {
+      const c = cuePorId(paraCue);
+      if (c && (c.tipo === ultimo.tipo)) { c.medio = ultimo.id; if (!c.nombre || /^Nuevo /.test(c.nombre)) c.nombre = sinExt(ultimo.nombre); }
+    }
+    if (n) aviso(n + (n === 1 ? ' archivo agregado' : ' archivos agregados') + (re ? ' · ' + re + ' cues enlazados' : ''));
+    guardar(); renderMedios(); render(); precargarSiguiente();
+    if (editId) renderEditor();
+  }
+  // un show importado o hecho en otro aparato busca sus archivos por nombre
+  function reenlazar() {
+    let n = 0;
+    for (const c of show.cues) {
+      if (!c.medio || lib.has(c.medio)) continue;
+      const nom = show.nombresMedios && show.nombresMedios[c.medio];
+      if (!nom) continue;
+      const m = [...lib.values()].find(x => x.nombre === nom && x.tipo === c.tipo);
+      if (m) { c.medio = m.id; n++; }
+    }
+    return n;
+  }
+  async function quitarMedio(id) {
+    const m = lib.get(id); if (!m) return;
+    lib.delete(id);
+    if (m.url) URL.revokeObjectURL(m.url);
+    motor.recibir({ t: 'quitarMedio', id }); if (remota) aSalida({ t: 'quitarMedio', id });
+    if (!dbFalla) DB.borrar(id).catch(() => {});
+  }
+  const mb = b => (b / 1048576).toFixed(b > 104857600 ? 0 : 1) + ' MB';
+  const mmss = s => { s = Math.round(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  function renderMedios() {
+    const ul = $('#listaMedios');
+    const usados = new Set(show.cues.map(c => c.medio));
+    const lista = [...lib.values()];
+    ul.innerHTML = lista.length ? lista.map(m => {
+      let vista = '<span class="tipo">' + NOMBRE_TIPO[m.tipo] + '</span>';
+      if (m.tipo === 'imagen') { if (!m.url) m.url = URL.createObjectURL(m.blob); vista = '<img class="mini-img" alt="" src="' + m.url + '">'; }
+      return '<li class="medio" data-id="' + m.id + '">' + vista +
+        '<span><div class="nom">' + esc(m.nombre) + '</div><div class="det">' + NOMBRE_TIPO[m.tipo] + (m.dur ? ' · ' + mmss(m.dur) : '') + ' · ' + mb(m.tam || m.blob.size) + (usados.has(m.id) ? '' : ' · sin usar') + '</div></span>' +
+        '<span class="acc"><button type="button" data-cue="' + m.id + '">+ cue</button><button type="button" data-borrar="' + m.id + '" aria-label="borrar">×</button></span></li>';
+    }).join('') : '<li class="nota">Todavía no hay archivos.</li>';
+    if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { $('#espacio').textContent = 'usados ' + mb(e.usage || 0); }).catch(() => {});
+  }
+
+  // ---------- editor de cue ----------
+  function opciones(lista, val) { return lista.map(([v, t]) => '<option value="' + esc(v) + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(t) + '</option>').join(''); }
+  function abrirEditor(id) { editId = id; renderEditor(); document.body.classList.add('editando'); }
+  function cerrarEditor() { editId = null; document.body.classList.remove('editando'); }
+  function renderEditor() {
+    const c = cuePorId(editId);
+    if (!c) { cerrarEditor(); return; }
+    const i = show.cues.indexOf(c);
+    const h = [];
+    h.push('<button type="button" class="cerrar" data-ed="cerrar">listo</button>');
+    h.push('<p class="rotulo">// cue ' + esc(numero(c, i)) + ' · ' + NOMBRE_TIPO[c.tipo] + '</p>');
+    h.push('<h2>' + esc(c.nombre || '(sin nombre)') + '</h2>');
+    h.push('<div class="fila2"><label class="campo"><span>Número</span><input data-k="n" type="text" maxlength="8" placeholder="' + (i + 1) + '" value="' + esc(c.n) + '"></label>' +
+      '<label class="campo"><span>Nombre</span><input data-k="nombre" type="text" maxlength="80" value="' + esc(c.nombre) + '"></label></div>');
+    if (c.tipo !== 'fundido') {
+      const de = [...lib.values()].filter(m => m.tipo === c.tipo);
+      h.push('<label class="campo"><span>Archivo</span><select data-k="medio">' +
+        (lib.has(c.medio) ? '' : '<option value="">— elegir —</option>') +
+        opciones(de.map(m => [m.id, m.nombre]), c.medio) + '<option value="__nuevo">agregar archivo…</option></select></label>');
+    }
+    if (c.tipo === 'video' || c.tipo === 'imagen') {
+      h.push('<div class="fila2"><label class="campo"><span>Superficie</span><select data-k="superficie" data-tipo="num">' +
+        opciones(show.superficies.map(s => [s.id, 'Superficie ' + s.id]), c.superficie) + '</select></label>' +
+        '<label class="campo"><span>Encuadre</span><select data-k="ajuste">' +
+        opciones([['cubrir', 'cubrir'], ['contener', 'contener'], ['estirar', 'estirar']], c.ajuste) + '</select></label></div>');
+    }
+    if (c.tipo !== 'fundido') {
+      h.push('<div class="fila2"><label class="campo"><span>Entrada (s)</span><input data-k="fadeIn" data-tipo="num" type="number" min="0" max="60" step="0.5" value="' + (+c.fadeIn || 0) + '"></label>' +
+        (c.tipo === 'imagen' ? '<span></span>' : '<label class="check" style="margin-top:28px"><input data-k="loop" data-tipo="bool" type="checkbox"' + (c.loop ? ' checked' : '') + '> repetir</label>') + '</div>');
+    }
+    if (c.tipo === 'video') {
+      h.push('<label class="check"><input data-k="sonido" data-tipo="bool" type="checkbox"' + (c.sonido ? ' checked' : '') + '> usar el sonido del video</label>');
+      if (!c.loop) h.push('<div class="fila2"><label class="campo"><span>Al terminar</span><select data-k="alTerminar">' +
+        opciones([['mantener', 'queda el último cuadro'], ['negro', 'funde a negro']], c.alTerminar) + '</select></label>' +
+        (c.alTerminar === 'negro' ? '<label class="campo"><span>Salida (s)</span><input data-k="fadeOut" data-tipo="num" type="number" min="0" max="60" step="0.5" value="' + (+c.fadeOut || 0) + '"></label>' : '<span></span>') + '</div>');
+    }
+    if (c.tipo === 'audio' || (c.tipo === 'video' && c.sonido)) {
+      h.push('<label class="campo"><span>Volumen</span><span class="rango"><input data-k="volumen" data-tipo="num" type="range" min="0" max="1" step="0.05" value="' + (c.volumen == null ? 1 : c.volumen) + '"><b id="volTxt">' + Math.round((c.volumen == null ? 1 : c.volumen) * 100) + '%</b></span></label>');
+    }
+    if (c.tipo === 'fundido') {
+      const objs = [['todo', 'todo'], ['video', 'solo imagen'], ['audio', 'solo sonido']]
+        .concat(show.superficies.length > 1 ? show.superficies.map(s => ['sup:' + s.id, 'superficie ' + s.id]) : [])
+        .concat(show.cues.filter(x => x.tipo !== 'fundido').map(x => ['cue:' + x.id, 'cue ' + numero(x) + ' · ' + (x.nombre || '')]));
+      h.push('<div class="fila2"><label class="campo"><span>Funde</span><select data-k="objetivo">' + opciones(objs, c.objetivo) + '</select></label>' +
+        '<label class="campo"><span>Duración (s)</span><input data-k="dur" data-tipo="num" type="number" min="0" max="60" step="0.5" value="' + (+c.dur || 0) + '"></label></div>');
+    }
+    h.push('<label class="campo"><span>Luego</span><select data-k="seguir">' +
+      opciones([['no', 'espera el siguiente GO'], ['con', 'dispara el siguiente junto con este'], ['fin', 'dispara el siguiente al terminar']], c.seguir) + '</select></label>');
+    if (c.seguir !== 'no') h.push('<div class="fila2"><label class="campo"><span>Espera (s)</span><input data-k="espera" data-tipo="num" type="number" min="0" max="600" step="0.5" value="' + (+c.espera || 0) + '"></label><span></span></div>');
+    if (c.seguir === 'fin' && c.loop) h.push('<p class="nota">Un cue que se repite no termina nunca: el siguiente no se disparará solo.</p>');
+    h.push('<div class="pie"><button type="button" class="pildora negra" data-ed="probar">probar</button>' +
+      '<button type="button" class="pildora" data-ed="subir">↑</button><button type="button" class="pildora" data-ed="bajar">↓</button>' +
+      '<button type="button" class="pildora" data-ed="duplicar">duplicar</button><button type="button" class="pildora" data-ed="borrar">borrar</button></div>');
+    $('#hoja').innerHTML = h.join('');
+  }
+  function cambioEditor(e) {
+    const el = e.target, k = el.dataset && el.dataset.k;
+    const c = cuePorId(editId);
+    if (!k || !c) return;
+    let v = el.type === 'checkbox' ? el.checked : el.value;
+    if (el.dataset.tipo === 'num') v = el.value === '' ? 0 : +el.value;
+    if (k === 'medio' && v === '__nuevo') { cueParaArchivo = c.id; $('#archivos').accept = c.tipo === 'imagen' ? 'image/*' : c.tipo + '/*'; $('#archivos').click(); renderEditor(); return; }
+    if (k === 'medio') { const viejo = lib.get(c.medio), nuevo = lib.get(v); if (nuevo && (!c.nombre || (viejo && c.nombre === sinExt(viejo.nombre)))) c.nombre = sinExt(nuevo.nombre); }
+    c[k] = v;
+    if (k === 'volumen') { const t = $('#volTxt'); if (t) t.textContent = Math.round(v * 100) + '%'; }
+    guardar(); renderLista(); renderSig(); actualizarProgreso();
+    if (show.cues.indexOf(c) === siguiente && (k === 'medio' || k === 'loop' || k === 'sonido')) precargarSiguiente();
+    if (e.type === 'change' && ['medio', 'loop', 'sonido', 'alTerminar', 'seguir', 'nombre'].includes(k)) renderEditor();
+  }
+  function accionEditor(a) {
+    const c = cuePorId(editId); if (!c) return;
+    const i = show.cues.indexOf(c);
+    if (a === 'cerrar') cerrarEditor();
+    else if (a === 'probar') { despertar(); if (pausado) alternarPausa(); disparar(c); }
+    else if (a === 'duplicar') { const d = Object.assign(paraMotor(c), { id: uid(), n: '' }); show.cues.splice(i + 1, 0, d); if (siguiente > i) siguiente++; editId = d.id; }
+    else if (a === 'borrar') {
+      show.cues.splice(i, 1);
+      for (const x of show.cues) if (x.objetivo === 'cue:' + c.id) x.objetivo = 'todo';
+      if (siguiente > i) siguiente--;
+      siguiente = Math.min(siguiente, show.cues.length);
+      cerrarEditor();
+    }
+    else if (a === 'subir' && i > 0) { show.cues.splice(i, 1); show.cues.splice(i - 1, 0, c); if (siguiente === i) siguiente--; else if (siguiente === i - 1) siguiente++; }
+    else if (a === 'bajar' && i < show.cues.length - 1) { show.cues.splice(i, 1); show.cues.splice(i + 1, 0, c); if (siguiente === i) siguiente++; else if (siguiente === i + 1) siguiente--; }
+    guardar(); render(); precargarSiguiente();
+    if (editId) renderEditor();
+  }
+
+  // ---------- mapeo ----------
+  function supActual() { return show.superficies.find(s => s.id === supSel) || show.superficies[0]; }
+  function renderMapeo() {
+    if (!show.superficies.some(s => s.id === supSel)) supSel = show.superficies[0].id;
+    $('#supChips').innerHTML = show.superficies.map(s => '<button type="button" data-sup="' + s.id + '"' + (s.id === supSel ? ' class="on"' : '') + '>superficie ' + s.id + '</button>').join('');
+    $$('#esqBotones button').forEach(b => b.classList.toggle('on', +b.dataset.esq === esqSel));
+    const s = supActual(), e = s.esquinas[esqSel];
+    $('#mapeoInfo').textContent = 'esquina ' + (esqSel + 1) + ': ' + Math.round(e[0] * show.resolucion[0]) + ', ' + Math.round(e[1] * show.resolucion[1]) + ' px · salida ' + show.resolucion.join(' × ');
+    $('#bSupNueva').disabled = show.superficies.length >= 4;
+    $('#bSupBorrar').disabled = show.superficies.length <= 1;
+    dibujarMapa();
+  }
+  function dibujarMapa() {
+    const svg = $('#mapa');
+    if (pestana !== 'mapeo' || funcion) { svg.innerHTML = ''; return; }
+    const o = desfase(), { s, W, H } = caja, tx = caja.tx + o.x, ty = caja.ty + o.y;
+    const P = q => [tx + q[0] * W * s, ty + q[1] * H * s];
+    let h = '<rect x="' + tx + '" y="' + ty + '" width="' + (W * s) + '" height="' + (H * s) + '" fill="none" stroke="#444" stroke-dasharray="4 4"/>';
+    for (const sup of show.superficies) {
+      const p = sup.esquinas.map(P), sel = sup.id === supSel, col = sel ? '#b4f000' : '#ffffff';
+      h += '<polygon points="' + p.map(q => q.join(',')).join(' ') + '" fill="' + (sel ? 'rgba(180,240,0,.08)' : 'none') + '" stroke="' + col + '" stroke-width="' + (sel ? 2 : 1) + '"/>';
+      const cx = p.reduce((a, q) => a + q[0], 0) / 4, cy = p.reduce((a, q) => a + q[1], 0) / 4;
+      h += '<text x="' + cx + '" y="' + (cy + 8) + '" text-anchor="middle" font-family="Courier New,monospace" font-weight="700" font-size="22" fill="' + col + '">' + sup.id + '</text>';
+      if (sel) p.forEach((q, i) => {
+        h += '<circle class="asa" data-i="' + i + '" cx="' + q[0] + '" cy="' + q[1] + '" r="16" fill="rgba(0,0,0,.001)"/>' +
+          '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="' + (i === esqSel ? 9 : 7) + '" fill="' + (i === esqSel ? '#b4f000' : '#fff') + '" stroke="#000" stroke-width="1.5" pointer-events="none"/>' +
+          '<text x="' + q[0] + '" y="' + (q[1] - 13) + '" text-anchor="middle" font-family="Courier New,monospace" font-weight="700" font-size="12" fill="#fff" pointer-events="none">' + (i + 1) + '</text>';
+      });
+    }
+    svg.innerHTML = h;
+  }
+  // la vista deja un margen en mapeo para que las esquinas se puedan tomar
+  function desfase() { const a = $('#vista').getBoundingClientRect(), b = $('#motorRaiz').getBoundingClientRect(); return { x: b.left - a.left, y: b.top - a.top }; }
+  let arrastre = null, cfgPend = false;
+  function configPronto() { if (cfgPend) return; cfgPend = true; requestAnimationFrame(() => { cfgPend = false; enviarConfig(); dibujarMapa(); }); }
+  $('#mapa').addEventListener('pointerdown', e => {
+    const a = e.target.closest && e.target.closest('.asa');
+    if (!a) return;
+    e.preventDefault();
+    esqSel = +a.dataset.i;
+    arrastre = { id: e.pointerId };
+    try { $('#mapa').setPointerCapture(e.pointerId); } catch (err) {}
+    renderMapeo();
+  });
+  $('#mapa').addEventListener('pointermove', e => {
+    if (!arrastre || e.pointerId !== arrastre.id) return;
+    const r = $('#vista').getBoundingClientRect(), o = desfase(), { s, W, H } = caja, tx = caja.tx + o.x, ty = caja.ty + o.y;
+    const x = ((e.clientX - r.left) - tx) / (W * s), y = ((e.clientY - r.top) - ty) / (H * s);
+    supActual().esquinas[esqSel] = [Math.max(-0.5, Math.min(1.5, x)), Math.max(-0.5, Math.min(1.5, y))];
+    configPronto();
+  });
+  const soltar = e => { if (!arrastre) return; arrastre = null; guardar(); renderMapeo(); };
+  $('#mapa').addEventListener('pointerup', soltar);
+  $('#mapa').addEventListener('pointercancel', soltar);
+  // la capa del mapa solo recibe toques en las asas
+  $('#mapa').style.pointerEvents = 'none';
+
+  // ---------- modo función (teléfono al proyector) ----------
+  let toques = new Map(), largoT = 0, consumido = false, ayudaT = 0;
+  function entrarFuncion() {
+    despertar();
+    funcion = true;
+    document.body.classList.add('funcion');
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    else if (el.webkitRequestFullscreen) { try { el.webkitRequestFullscreen(); } catch (e) {} }
+    if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+    const ay = $('#ayudaFuncion');
+    if (pref.ayuda) { ay.style.opacity = '1'; ay.classList.add('ver'); clearTimeout(ayudaT); ayudaT = setTimeout(() => { ay.style.opacity = '0'; setTimeout(() => ay.classList.remove('ver'), 800); }, 3000); }
+    enviarConfig(); dibujarMapa();
+  }
+  function salirFuncion() {
+    funcion = false;
+    document.body.classList.remove('funcion');
+    $('#ayudaFuncion').classList.remove('ver');
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    if (screen.orientation && screen.orientation.unlock) { try { screen.orientation.unlock(); } catch (e) {} }
+    enviarConfig(); dibujarMapa(); seguirVisible();
+  }
+  const gestos = $('#gestos');
+  gestos.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    toques.set(e.pointerId, 1);
+    clearTimeout(largoT);
+    if (toques.size >= 2) { if (!consumido) { consumido = true; detenerTodo(); } return; }
+    consumido = false;
+    largoT = setTimeout(() => { consumido = true; salirFuncion(); }, 800);
+  });
+  const finToque = (e, cancelar) => {
+    if (!toques.has(e.pointerId)) return;
+    toques.delete(e.pointerId);
+    clearTimeout(largoT);
+    if (toques.size === 0) { if (!consumido && !cancelar) go(); consumido = false; }
+  };
+  gestos.addEventListener('pointerup', e => finToque(e, false));
+  gestos.addEventListener('pointercancel', e => finToque(e, true));
+  gestos.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && funcion && window.innerHeight < screen.height - 80) { /* se queda en función dentro de la ventana */ } });
+
+  // ---------- ajustes ----------
+  function aplicarPref() {
+    document.body.classList.toggle('sala', !!pref.sala);
+    const mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.content = pref.sala ? '#0b0b0b' : '#ffffff';
+  }
+  function renderAjustes() {
+    $('#aNombre').value = show.nombre || '';
+    $('#aRes').value = show.resolucion.join('x');
+    $('#aAlto').value = show.alto == null ? 1 : show.alto;
+    $('#aSala').checked = !!pref.sala;
+    $('#aAyuda').checked = !!pref.ayuda;
+    $('#version').textContent = VERSION;
+  }
+  function exportar() {
+    for (const c of show.cues) { const m = lib.get(c.medio); if (m) show.nombresMedios[c.medio] = m.nombre; }
+    const datos = Object.assign({}, show, { app: 'aQLite ' + VERSION, exportado: new Date().toISOString() });
+    const blob = new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (show.nombre || 'show').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.aqlite.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    aviso('Show exportado (sin los archivos: llévalos aparte)');
+  }
+  async function importar(f) {
+    try {
+      const s = JSON.parse(await f.text());
+      if (!s || s.formato !== 'aqlite/1' || !Array.isArray(s.cues)) throw new Error('formato');
+      const n = showNuevo();
+      show = Object.assign(n, s);
+      if (!Array.isArray(show.superficies) || !show.superficies.length) show.superficies = n.superficies;
+      show.nombresMedios = show.nombresMedios || {};
+      reenlazar();
+      const faltan = show.cues.filter(c => c.tipo !== 'fundido' && !lib.has(c.medio)).length;
+      siguiente = 0; supSel = show.superficies[0].id;
+      guardar(); todo();
+      aviso(faltan ? 'Show importado · faltan archivos en ' + faltan + ' cues: agrégalos en medios y se enlazan solos' : 'Show importado');
+    } catch (e) { aviso('Ese archivo no es un show de aQLite'); }
+  }
+  function todo() { enviarConfig(); render(); renderMedios(); renderMapeo(); renderAjustes(); precargarSiguiente(); }
+
+  // ---------- ejemplo: medios generados aquí mismo ----------
+  function lienzo(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  const aBlob = (c, tipo) => new Promise(ok => c.toBlob(ok, tipo || 'image/png'));
+  function imagenTexto(fondo, tinta, titulo, sub) {
+    const c = lienzo(1280, 720), g = c.getContext('2d');
+    g.fillStyle = fondo; g.fillRect(0, 0, 1280, 720);
+    g.fillStyle = tinta; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 96px "Courier New", Courier, monospace';
+    const letras = titulo.split('').join(String.fromCharCode(8202));
+    g.fillText(letras, 640, 330);
+    g.font = '400 30px "Hanken Grotesk", Arial, sans-serif';
+    g.fillText(sub, 640, 430);
+    g.font = 'bold 20px "Courier New", monospace'; g.textAlign = 'left';
+    g.fillText('// aQLite · Espacio Resonancias', 48, 668);
+    return aBlob(c);
+  }
+  function cartaMapeo() {
+    const c = lienzo(1280, 720), g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 1280, 720);
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1;
+    for (let x = 0; x <= 1280; x += 80) { g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, 720); g.stroke(); }
+    for (let y = 0; y <= 720; y += 80) { g.beginPath(); g.moveTo(0, y + .5); g.lineTo(1280, y + .5); g.stroke(); }
+    g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(2, 2, 1276, 716);
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(1280, 720); g.moveTo(1280, 0); g.lineTo(0, 720); g.lineWidth = 1.5; g.stroke();
+    g.beginPath(); g.arc(640, 360, 300, 0, Math.PI * 2); g.lineWidth = 3; g.stroke();
+    g.beginPath(); g.arc(640, 360, 150, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#b4f000'; g.font = 'bold 56px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    [[60, 60], [1220, 60], [1220, 660], [60, 660]].forEach((p, i) => g.fillText(String(i + 1), p[0], p[1]));
+    g.font = 'bold 28px "Courier New", monospace'; g.fillText('CARTA DE MAPEO · 1280 × 720', 640, 360);
+    return aBlob(c);
+  }
+  function pulso() { // 16 s que se repiten sin costura
+    const sr = 22050, seg = 16, n = sr * seg, b = new ArrayBuffer(44 + n * 4), d = new DataView(b);
+    const s = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
+    s(0, 'RIFF'); d.setUint32(4, 36 + n * 4, true); s(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 2, true);
+    d.setUint32(24, sr, true); d.setUint32(28, sr * 4, true); d.setUint16(32, 4, true); d.setUint16(34, 16, true); s(36, 'data'); d.setUint32(40, n * 4, true);
+    const T = 2 * Math.PI;
+    for (let i = 0; i < n; i++) {
+      const t = i / sr, lfo = 0.55 + 0.45 * Math.sin(T * 0.125 * t), lfo2 = 0.5 + 0.5 * Math.sin(T * 0.25 * t + 1);
+      const L = (Math.sin(T * 110 * t) * 0.5 + Math.sin(T * 165 * t) * 0.3 * lfo2 + Math.sin(T * 220 * t) * 0.15) * lfo;
+      const R = (Math.sin(T * 110.5 * t) * 0.5 + Math.sin(T * 165.5 * t) * 0.3 * (1 - lfo2) + Math.sin(T * 220 * t) * 0.15) * lfo;
+      d.setInt16(44 + i * 4, Math.round(L * 0.45 * 32767), true);
+      d.setInt16(46 + i * 4, Math.round(R * 0.45 * 32767), true);
+    }
+    return new Blob([b], { type: 'audio/wav' });
+  }
+  function videoEjemplo(seg) {
+    return new Promise(ok => {
+      if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return ok(null);
+      const tipos = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'];
+      const tipo = tipos.find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } });
+      if (!tipo) return ok(null);
+      const c = lienzo(1280, 720), g = c.getContext('2d');
+      let rec, partes = [], t0 = performance.now(), vivo = true;
+      try { rec = new MediaRecorder(c.captureStream(30), { mimeType: tipo, videoBitsPerSecond: 2500000 }); } catch (e) { return ok(null); }
+      rec.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
+      rec.onstop = () => { vivo = false; ok(partes.length ? new Blob(partes, { type: tipo.split(';')[0] }) : null); };
+      const cuadro = () => {
+        if (!vivo) return;
+        const t = (performance.now() - t0) / 1000;
+        g.fillStyle = '#000'; g.fillRect(0, 0, 1280, 720);
+        for (let i = 0; i < 24; i++) {
+          const x = (i * 53.3 + t * 120 * (1 + (i % 3) * 0.4)) % 1400 - 60;
+          g.fillStyle = i % 4 === 0 ? '#b4f000' : 'rgba(255,255,255,' + (0.15 + (i % 5) * 0.08) + ')';
+          g.fillRect(x, 0, 6 + (i % 4) * 10, 720);
+        }
+        const r = 140 + 60 * Math.sin(t * 2);
+        g.strokeStyle = '#b4f000'; g.lineWidth = 6; g.beginPath(); g.arc(640, 360, r, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = '#fff'; g.font = 'bold 64px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('SEÑAL', 640, 360);
+        requestAnimationFrame(cuadro);
+      };
+      cuadro();
+      rec.start(500);
+      setTimeout(() => { try { rec.stop(); } catch (e) { ok(null); } }, seg * 1000);
+      setTimeout(() => { if (vivo) { vivo = false; ok(null); } }, seg * 1000 + 6000);
+    });
+  }
+  async function cargarEjemplo() {
+    if (show.cues.length && !confirm('¿Reemplazar el show actual por el ejemplo? Tus archivos se quedan en medios.')) return;
+    aviso('Preparando el ejemplo…');
+    const piezas = [
+      ['carta-de-mapeo.png', 'imagen', await cartaMapeo()],
+      ['resonancias.png', 'imagen', await imagenTexto('#b4f000', '#000', 'RESONANCIAS', 'cues, fundidos y mapeo en tu teléfono')],
+      ['aqlite.png', 'imagen', await imagenTexto('#ffffff', '#000', 'AQLITE', 'toca GO, dos dedos funden todo')],
+      ['pulso.wav', 'audio', pulso()]
+    ];
+    const ids = {};
+    const archivos = piezas.map(([n, t, b]) => { const f = new File([b], n, { type: b.type }); f._tipo = t; return f; });
+    const antes = new Set(lib.keys());
+    await agregarArchivos(archivos);
+    for (const m of lib.values()) if (!antes.has(m.id)) ids[m.nombre] = m.id;
+    const mk = (tipo, medio, extra) => Object.assign(nuevoCue(tipo, ids[medio]), extra || {});
+    show = showNuevo();
+    show.nombre = 'Ejemplo Resonancias';
+    show.cues = [
+      mk('imagen', 'carta-de-mapeo.png', { nombre: 'Carta de mapeo', fadeIn: 0 }),
+      mk('audio', 'pulso.wav', { nombre: 'Pulso', loop: true, fadeIn: 3, volumen: 0.6 }),
+      mk('imagen', 'resonancias.png', { nombre: 'Resonancias', fadeIn: 2 }),
+      mk('imagen', 'aqlite.png', { nombre: 'aQLite', fadeIn: 2, seguir: 'fin', espera: 4 }),
+      mk('fundido', null, { nombre: 'Fundir todo', dur: 4 })
+    ];
+    siguiente = 0; supSel = 1;
+    guardar(); todo();
+    aviso('Ejemplo listo · grabando un video de prueba (6 s)…');
+    const v = await videoEjemplo(6);
+    if (v) {
+      const ext = v.type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+      const f = new File([v], 'senal.' + ext, { type: v.type });
+      const antes2 = new Set(lib.keys());
+      await agregarArchivos([f]);
+      const id = [...lib.keys()].find(k => !antes2.has(k));
+      if (id && show.nombre === 'Ejemplo Resonancias') {
+        const i = show.cues.findIndex(c => c.nombre === 'aQLite');
+        show.cues.splice(i < 0 ? show.cues.length : i, 0, Object.assign(nuevoCue('video', id), { nombre: 'Señal', loop: true, fadeIn: 1.5, sonido: false }));
+        if (siguiente > i && i >= 0) siguiente++;
+        guardar(); render(); precargarSiguiente();
+      }
+      aviso('Ejemplo listo · pulsa GO');
+    } else aviso('Ejemplo listo · pulsa GO');
+  }
+
+  // ---------- avisos ----------
+  let avisoT = 0;
+  function aviso(t) {
+    const el = $('#aviso');
+    el.textContent = t; el.classList.add('ver');
+    clearTimeout(avisoT); avisoT = setTimeout(() => el.classList.remove('ver'), 3200);
+  }
+
+  // ---------- eventos ----------
+  $('#bGo').addEventListener('click', go);
+  $('#bAlto').addEventListener('click', detenerTodo);
+  $('#bPausa').addEventListener('click', () => { despertar(); alternarPausa(); });
+  $('#bFuncion').addEventListener('click', entrarFuncion);
+  $('#bSalida').addEventListener('click', abrirSalida);
+
+  $$('.pestanas button').forEach(b => b.addEventListener('click', () => {
+    pestana = b.dataset.p;
+    document.body.classList.toggle('mapeando', pestana === 'mapeo');
+    $$('.pestanas button').forEach(x => x.classList.toggle('on', x === b));
+    $$('.pagina').forEach(p => p.classList.toggle('on', p.id === 'p-' + pestana));
+    if (pestana === 'medios') renderMedios();
+    if (pestana === 'mapeo') renderMapeo();
+    enviarConfig(); dibujarMapa();
+  }));
+
+  $('#listaCues').addEventListener('click', e => {
+    const li = e.target.closest('.cue'); if (!li) return;
+    if (e.target.closest('.ed')) { abrirEditor(li.dataset.id); return; }
+    elegir(+li.dataset.i);
+  });
+  $('#listaCues').addEventListener('dblclick', e => { const li = e.target.closest('.cue'); if (li) abrirEditor(li.dataset.id); });
+  $$('[data-nuevo]').forEach(b => b.addEventListener('click', () => {
+    const tipo = b.dataset.nuevo;
+    if (tipo !== 'fundido' && ![...lib.values()].some(m => m.tipo === tipo)) {
+      const c = agregarCue(tipo, null, false);
+      cueParaArchivo = c.id;
+      $('#archivos').accept = tipo === 'imagen' ? 'image/*' : tipo + '/*';
+      $('#archivos').click();
+      abrirEditor(c.id);
+      return;
+    }
+    agregarCue(tipo, null, true);
+  }));
+  $$('[data-accion="ejemplo"]').forEach(b => b.addEventListener('click', () => { despertar(); cargarEjemplo(); }));
+
+  $('#bAgregarMedios').addEventListener('click', () => { cueParaArchivo = null; $('#archivos').accept = 'video/*,audio/*,image/*'; $('#archivos').click(); });
+  $('#archivos').addEventListener('change', e => {
+    const fs = Array.from(e.target.files || []); e.target.value = '';
+    const para = cueParaArchivo; cueParaArchivo = null;
+    if (fs.length) agregarArchivos(fs, para);
+  });
+  $('#listaMedios').addEventListener('click', async e => {
+    const bc = e.target.closest('[data-cue]'), bb = e.target.closest('[data-borrar]');
+    if (bc) { const m = lib.get(bc.dataset.cue); if (m) { agregarCue(m.tipo, m.id, false); aviso('Cue agregado al final'); } }
+    if (bb) {
+      const id = bb.dataset.borrar, usado = show.cues.some(c => c.medio === id);
+      if (usado && !confirm('Este archivo lo usan uno o más cues. ¿Borrarlo de todos modos?')) return;
+      await quitarMedio(id); guardar(); renderMedios(); render();
+    }
+  });
+
+  $('#supChips').addEventListener('click', e => { const b = e.target.closest('[data-sup]'); if (!b) return; supSel = +b.dataset.sup; renderMapeo(); enviarConfig(); });
+  $$('#esqBotones button').forEach(b => b.addEventListener('click', () => { esqSel = +b.dataset.esq; renderMapeo(); }));
+  $$('[data-mover]').forEach(b => b.addEventListener('click', () => {
+    const [dx, dy] = b.dataset.mover.split(',').map(Number), paso = $('#pasoGrande').checked ? 10 : 1;
+    const e = supActual().esquinas[esqSel];
+    e[0] += dx * paso / show.resolucion[0]; e[1] += dy * paso / show.resolucion[1];
+    enviarConfig(); guardar(); renderMapeo();
+  }));
+  $('#bSupNueva').addEventListener('click', () => {
+    if (show.superficies.length >= 4) return;
+    const id = Math.max(...show.superficies.map(s => s.id)) + 1;
+    show.superficies.push({ id, esquinas: [[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]] });
+    supSel = id; guardar(); enviarConfig(); renderMapeo(); render();
+  });
+  $('#bSupReset').addEventListener('click', () => { supActual().esquinas = ESQ_DEF.map(p => p.slice()); guardar(); enviarConfig(); renderMapeo(); });
+  $('#bSupBorrar').addEventListener('click', () => {
+    if (show.superficies.length <= 1) return;
+    if (!confirm('¿Borrar la superficie ' + supSel + '? Sus cues pasarán a la primera superficie.')) return;
+    show.superficies = show.superficies.filter(s => s.id !== supSel);
+    const primera = show.superficies[0].id;
+    for (const c of show.cues) { if (c.superficie === supSel) c.superficie = primera; if (c.objetivo === 'sup:' + supSel) c.objetivo = 'todo'; }
+    supSel = primera; guardar(); enviarConfig(); renderMapeo(); render();
+  });
+
+  $('#aNombre').addEventListener('input', e => { show.nombre = e.target.value; guardar(); });
+  $('#aRes').addEventListener('change', e => { show.resolucion = e.target.value.split('x').map(Number); guardar(); enviarConfig(); renderMapeo(); });
+  $('#aAlto').addEventListener('change', e => { show.alto = Math.max(0, +e.target.value || 0); guardar(); });
+  $('#aSala').addEventListener('change', e => { pref.sala = e.target.checked; guardarPref(); aplicarPref(); });
+  $('#aAyuda').addEventListener('change', e => { pref.ayuda = e.target.checked; guardarPref(); });
+  $('#bExportar').addEventListener('click', exportar);
+  $('#bImportar').addEventListener('click', () => $('#archivoShow').click());
+  $('#archivoShow').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) importar(f); });
+  $('#bNuevo').addEventListener('click', () => {
+    if (!confirm('¿Empezar un show nuevo? La lista de cues actual se borra (tus archivos se quedan).')) return;
+    enviar({ t: 'panico', seg: 0 }); cancelarTimers(); corriendo.clear();
+    show = showNuevo(); siguiente = 0; supSel = 1; guardar(); todo();
+  });
+  $('#bLimpiar').addEventListener('click', async () => {
+    const usados = new Set(show.cues.map(c => c.medio));
+    const sobran = [...lib.keys()].filter(id => !usados.has(id));
+    if (!sobran.length) { aviso('No hay archivos sin usar'); return; }
+    if (!confirm('¿Borrar ' + sobran.length + ' archivos que no usa ningún cue?')) return;
+    for (const id of sobran) await quitarMedio(id);
+    renderMedios(); aviso(sobran.length + ' archivos borrados');
+  });
+
+  $('#hoja').addEventListener('input', cambioEditor);
+  $('#hoja').addEventListener('change', cambioEditor);
+  $('#hoja').addEventListener('click', e => { const b = e.target.closest('[data-ed]'); if (b) accionEditor(b.dataset.ed); });
+  $('#hojaFondo').addEventListener('click', cerrarEditor);
+
+  document.addEventListener('keydown', e => {
+    const t = e.target, escribiendo = t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA');
+    if (e.key === 'Escape') { if (editId) { cerrarEditor(); return; } if (funcion) { salirFuncion(); return; } detenerTodo(); return; }
+    if (escribiendo || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === 'Space') { e.preventDefault(); go(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); elegir(siguiente + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); elegir(siguiente - 1); }
+    else if (e.key === 'p' || e.key === 'P') { despertar(); alternarPausa(); }
+  });
+
+  // ---------- arranque ----------
+  async function iniciar() {
+    aplicarPref();
+    try {
+      await DB.abrir();
+      const todos = await DB.todos();
+      for (const m of todos || []) { lib.set(m.id, m); motor.recibir({ t: 'medio', id: m.id, tipo: m.tipo, blob: m.blob }); }
+    } catch (e) {
+      dbFalla = true;
+      aviso('Este navegador no guarda archivos: tendrás que agregarlos en cada sesión');
+    }
+    reenlazar();
+    siguiente = 0;
+    listo = true;
+    todo();
+    if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  window.__aqlite = { get show() { return show; }, lib, go, detenerTodo, version: VERSION };
+  iniciar();
+})();

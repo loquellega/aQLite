@@ -1,0 +1,93 @@
+<!doctype html>
+<!--
+  aQLite · ventana de salida
+  Aquí vive el motor cuando trabajas desde una computadora: arrastra esta ventana al
+  videoproyector y ponla en pantalla completa. La interfaz solo le manda órdenes.
+  Parte de la colección Alchemy of Meaning (Alquimia del Significado).
+  © 2026 Héctor Cruz Juárez · https://hectorcruz.com.mx
+  Software libre bajo licencia GPL-3.0-or-later.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aQLite · salida</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;color:#fff}
+  #raiz{position:fixed;inset:0;background:#000}
+  body.lleno{cursor:none}
+  #activar{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    background:#000;color:#b4f000;font:700 15px/1.4 "Courier New",Courier,monospace;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;text-align:center;padding:20px}
+  #activar small{color:#9a9a9a;letter-spacing:.04em;text-transform:none;font:400 14px/1.4 Arial,Helvetica,sans-serif}
+  #activar.no{display:none}
+  #aviso{position:fixed;left:10px;bottom:8px;z-index:10;font:400 12px Arial,Helvetica,sans-serif;color:#ddd;background:rgba(0,0,0,.75);
+    border:1px solid #444;padding:4px 8px;transition:opacity .6s;opacity:0;pointer-events:none}
+  #aviso.ver{opacity:1}
+  body.lleno #aviso{display:none}
+  #sin{position:fixed;right:10px;bottom:8px;z-index:11;font:700 11px "Courier New",monospace;color:#ff6a3d;display:none;letter-spacing:.08em}
+  body.sin #sin{display:block}
+</style>
+</head>
+<body>
+<div id="raiz"></div>
+<div id="activar" role="button" tabindex="0">// aQLite · salida<br>Haz clic para activar audio y video<small>Después arrastra esta ventana al videoproyector y pulsa F o doble clic para pantalla completa.</small></div>
+<div id="aviso">salida de aQLite · F o doble clic: pantalla completa · barra espaciadora: GO</div>
+<div id="sin">SIN INTERFAZ</div>
+<script src="motor.js"></script>
+<script>
+(() => {
+  'use strict';
+  const canal = new BroadcastChannel('aqlite');
+  const enviar = m => { m.de = 'salida'; try { canal.postMessage(m); } catch (e) {} };
+  const motor = new AQLMotor(document.getElementById('raiz'), {
+    on: m => { if (m.t !== 'caja') enviar(m); }
+  });
+  let ultimo = performance.now();
+  canal.onmessage = ev => {
+    const m = ev.data;
+    if (!m || m.de !== 'control') return;
+    ultimo = performance.now();
+    if (m.t === 'vivo') return;
+    motor.recibir(m);
+  };
+  enviar({ t: 'hola' });
+  setInterval(() => {
+    enviar({ t: 'vivo' });
+    document.body.classList.toggle('sin', performance.now() - ultimo > 3000);
+  }, 1000);
+  addEventListener('pagehide', () => enviar({ t: 'adios' }));
+
+  const act = document.getElementById('activar');
+  function activar() {
+    motor.desbloquear();
+    act.classList.add('no');
+    enviar({ t: 'activa' });
+  }
+  act.addEventListener('click', activar);
+  act.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activar(); } });
+
+  function lleno() { document.body.classList.toggle('lleno', !!document.fullscreenElement); }
+  document.addEventListener('fullscreenchange', lleno);
+  function alternar() {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  }
+  document.addEventListener('dblclick', e => { if (act.classList.contains('no')) alternar(); });
+  addEventListener('keydown', e => {
+    if (!act.classList.contains('no')) return;
+    if (e.key === 'f' || e.key === 'F') alternar();
+    else if (e.code === 'Space') { e.preventDefault(); enviar({ t: 'tecla', k: 'go' }); }
+    else if (e.key === 'Escape' && !document.fullscreenElement) enviar({ t: 'tecla', k: 'alto' });
+  });
+  const av = document.getElementById('aviso'); let avT = 0;
+  addEventListener('mousemove', () => { av.classList.add('ver'); clearTimeout(avT); avT = setTimeout(() => av.classList.remove('ver'), 3000); });
+  // si el navegador bloquea el sonido, vuelve a pedir el clic
+  motor.on = m => {
+    if (m.t === 'caja') return;
+    if (m.t === 'bloqueado') act.classList.remove('no');
+    enviar(m);
+  };
+})();
+</script>
+</body>
+</html>

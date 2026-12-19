@@ -1,0 +1,152 @@
+<!doctype html>
+<!--
+  aQLite · lista de cues de audio y video con mapeo sencillo, para el teléfono y la computadora.
+  Edición para Espacio Resonancias.
+  Parte de la colección Alchemy of Meaning (Alquimia del Significado).
+  © 2026 Héctor Cruz Juárez · https://hectorcruz.com.mx
+  Software libre bajo licencia GPL-3.0-or-later.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="aQLite">
+<meta name="description" content="aQLite: lista de cues de audio y video con mapeo sencillo, en el navegador del teléfono. Edición para Espacio Resonancias.">
+<title>aQLite · Resonancias</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="barra">
+  <span class="izq"><a href="https://espacioresonancias.com" target="_blank" rel="noopener">resonancias ↗</a></span>
+  <b class="marca">aqlite</b>
+  <span class="der"><button type="button" id="bSalida" class="mini" title="Abrir la ventana de salida para el videoproyector">salida ↗</button></span>
+</header>
+<div class="banda" id="banda" aria-live="polite">AQLITE · LISTO</div>
+
+<main class="app">
+  <section class="escena">
+    <div class="vista" id="vista">
+      <div id="motorRaiz" class="motor-raiz"></div>
+      <svg id="mapa" class="mapa" aria-hidden="true"></svg>
+      <div id="vistaMsg" class="vista-msg"></div>
+      <div id="gestos" class="gestos" aria-hidden="true"></div>
+      <div id="ayudaFuncion" class="ayuda-funcion">toca: GO · dos dedos: fundir todo · mantén: salir</div>
+    </div>
+    <div class="transporte">
+      <button type="button" id="bGo" class="go">GO</button>
+      <div class="trans-der">
+        <button type="button" id="bAlto" class="pildora">detener todo</button>
+        <button type="button" id="bPausa" class="pildora">pausa</button>
+        <button type="button" id="bFuncion" class="pildora" title="La vista ocupa toda la pantalla; ideal con el teléfono conectado al proyector">función</button>
+      </div>
+    </div>
+    <div class="sig" id="sig"></div>
+  </section>
+
+  <section class="panel">
+    <nav class="pestanas" role="tablist">
+      <button type="button" role="tab" data-p="cues" class="on">cues</button>
+      <button type="button" role="tab" data-p="medios">medios</button>
+      <button type="button" role="tab" data-p="mapeo">mapeo</button>
+      <button type="button" role="tab" data-p="ajustes">ajustes</button>
+    </nav>
+
+    <div class="pagina on" id="p-cues">
+      <ol class="cues" id="listaCues"></ol>
+      <div class="vacio" id="cuesVacio">
+        <p class="rotulo">// para empezar</p>
+        <p>Agrega tus videos, imágenes y audios en <b>medios</b>, o carga el ejemplo para jugar de inmediato.</p>
+        <button type="button" class="pildora negra" data-accion="ejemplo">cargar ejemplo</button>
+      </div>
+      <div class="agregar">
+        <span class="rotulo">// nuevo cue</span>
+        <button type="button" class="pildora" data-nuevo="video">+ video</button>
+        <button type="button" class="pildora" data-nuevo="imagen">+ imagen</button>
+        <button type="button" class="pildora" data-nuevo="audio">+ audio</button>
+        <button type="button" class="pildora" data-nuevo="fundido">+ fundido</button>
+      </div>
+    </div>
+
+    <div class="pagina" id="p-medios">
+      <div class="fila-acciones">
+        <button type="button" class="pildora negra" id="bAgregarMedios">agregar archivos</button>
+        <span class="gris" id="espacio"></span>
+      </div>
+      <p class="nota">Los archivos se quedan en este navegador; nada se sube a internet. Para el teléfono funcionan mejor videos H.264 (.mp4) de 720p.</p>
+      <ul class="medios" id="listaMedios"></ul>
+    </div>
+
+    <div class="pagina" id="p-mapeo">
+      <p class="nota">Arrastra las esquinas en la vista, o elige una esquina y afínala con las flechas. Las guías se ven en la salida mientras estás aquí.</p>
+      <div class="sup-chips" id="supChips"></div>
+      <div class="esq" id="esqBotones">
+        <button type="button" data-esq="0">1 · sup. izq.</button>
+        <button type="button" data-esq="1">2 · sup. der.</button>
+        <button type="button" data-esq="3">4 · inf. izq.</button>
+        <button type="button" data-esq="2">3 · inf. der.</button>
+      </div>
+      <div class="flechas">
+        <button type="button" data-mover="0,-1" aria-label="arriba">↑</button>
+        <button type="button" data-mover="-1,0" aria-label="izquierda">←</button>
+        <button type="button" data-mover="1,0" aria-label="derecha">→</button>
+        <button type="button" data-mover="0,1" aria-label="abajo">↓</button>
+        <label class="paso"><input type="checkbox" id="pasoGrande"> pasos de 10 px</label>
+      </div>
+      <div class="fila-acciones">
+        <button type="button" class="pildora" id="bSupNueva">+ superficie</button>
+        <button type="button" class="pildora" id="bSupReset">restablecer</button>
+        <button type="button" class="pildora" id="bSupBorrar">borrar superficie</button>
+      </div>
+      <p class="nota gris" id="mapeoInfo"></p>
+    </div>
+
+    <div class="pagina" id="p-ajustes">
+      <label class="campo"><span>Nombre del show</span><input type="text" id="aNombre" maxlength="80"></label>
+      <label class="campo"><span>Resolución de salida</span>
+        <select id="aRes"><option value="1280x720">1280 × 720 (recomendada en teléfono)</option><option value="1920x1080">1920 × 1080</option></select></label>
+      <label class="campo"><span>Detener todo funde en (s)</span><input type="number" id="aAlto" min="0" max="10" step="0.5"></label>
+      <label class="check"><input type="checkbox" id="aSala"> Modo sala (interfaz oscura)</label>
+      <label class="check"><input type="checkbox" id="aAyuda"> Mostrar la ayuda de gestos al entrar en función</label>
+      <div class="fila-acciones">
+        <button type="button" class="pildora" id="bExportar">exportar show ↓</button>
+        <button type="button" class="pildora" id="bImportar">importar show</button>
+        <button type="button" class="pildora" data-accion="ejemplo">cargar ejemplo</button>
+        <button type="button" class="pildora" id="bNuevo">show nuevo</button>
+        <button type="button" class="pildora" id="bLimpiar">borrar medios sin usar</button>
+      </div>
+      <div class="tarjeta">
+        <p class="rotulo">// cómo se usa</p>
+        <p><b>En el teléfono:</b> conecta el teléfono al proyector con su adaptador HDMI (o duplica la pantalla por AirPlay), gíralo en horizontal y pulsa <b>función</b>. La vista ocupa toda la pantalla: un toque es GO, dos dedos funden todo, mantener presionado regresa a la lista. Instálala en la pantalla de inicio para que no aparezcan las barras del navegador.</p>
+        <p><b>En la computadora:</b> pulsa <b>salida ↗</b>, haz clic en la ventana nueva, arrástrala al proyector y ponla en pantalla completa (F). La barra espaciadora es GO y Esc detiene todo.</p>
+        <p><b>Teclas:</b> espacio GO · Esc detener todo · ↑ ↓ elegir el siguiente · P pausa.</p>
+      </div>
+      <div class="tarjeta creditos" id="creditos">
+        <p class="rotulo">// acerca de</p>
+        <p><b>aQLite</b> <span id="version"></span> · edición para Espacio Resonancias. Una versión ligera de aurigaQ para jugar con cues, fundidos y mapeo, resultado de más de una década y media de investigación en multimedia escénica.</p>
+        <p>Diseño, investigación y desarrollo: Héctor Cruz Juárez — <a href="https://hectorcruz.com.mx" target="_blank" rel="noopener">https://hectorcruz.com.mx</a><br>Colección Alchemy of Meaning.</p>
+        <p class="gris">Software libre GPL-3.0 · <a href="https://github.com/loquellega/aQLite" target="_blank" rel="noopener">código en GitHub ↗</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="hoja-fondo" id="hojaFondo"></div>
+<aside class="hoja" id="hoja" aria-label="Editar cue"></aside>
+<div class="aviso" id="aviso" role="status"></div>
+<input type="file" id="archivos" accept="video/*,audio/*,image/*" multiple hidden>
+<input type="file" id="archivoShow" accept=".json,.aqlite,application/json" hidden>
+
+<script src="motor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
