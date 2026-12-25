@@ -1,7 +1,7 @@
 /* aQLite · service worker
    La app abre al instante desde la copia guardada (aunque el wifi de la sala sea malo)
    y se actualiza en segundo plano para la siguiente vez. Los medios no pasan por aquí: viven en IndexedDB. */
-const VERSION = 'aqlite-v0.8';
+const VERSION = 'aqlite-v0.9';
 const BASE = ['./', 'index.html', 'salida.html', 'estilo.css', 'app.js', 'motor.js', 'i18n.js', 'manifest.webmanifest', 'favicon.ico',
   'iconos/icono-192.png', 'iconos/icono-512.png', 'iconos/icono-maskable-192.png', 'iconos/icono-maskable-512.png', 'iconos/apple-touch-icon.png', 'iconos/favicon-32.png'];
 self.addEventListener('install', e => {

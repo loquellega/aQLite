@@ -2,7 +2,7 @@
   "id": "./",
   "name": "aQLite · Resonancias",
   "short_name": "aQLite",
-  "description": "Cues de audio y video, fundidos y mapeo en tu teléfono. Edición para Espacio Resonancias.",
+  "description": "Tu teléfono es la cabina: micro media server y show control para móviles y web. Edición para Espacio Resonancias.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -63,6 +63,16 @@
       "type": "image/png",
       "form_factor": "wide",
       "label": "En la computadora, interfaz oscura"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "./index.html",
+      "accept": {
+        "application/x-aqlite": [
+          ".aqlite"
+        ]
+      }
     }
   ]
 }

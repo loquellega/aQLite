@@ -8,7 +8,7 @@
 */
 (function () {
   'use strict';
-  const VERSION = 'v0.8';
+  const VERSION = 'v0.9';
   const I = window.AQL_I18N, t = I.t;
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
@@ -199,8 +199,9 @@
     }
     const c = { id: uid(), n: '', nombre: '', tipo, medio: null, superficie: supSel || 1, ajuste: 'cubrir',
       fadeIn: tipo === 'audio' ? 1 : 0.5, fadeOut: 1, loop: false, sonido: true, volumen: 1, alTerminar: 'mantener',
-      objetivo: 'todo', dur: 2, nivel: 0, seguir: 'no', espera: 0 };
+      objetivo: 'todo', dur: 2, nivel: 0, seguir: 'no', espera: 0, camara: '', espejo: false };
     if (tipo === 'fundido') c.nombre = t('n_fundir_todo');
+    else if (tipo === 'senal') c.nombre = t('n_senal');
     else {
       let m = medioId ? lib.get(medioId) : null;
       if (!m) { const usados = new Set(show.cues.map(x => x.medio)); const de = [...lib.values()].filter(x => x.tipo === tipo); m = de.find(x => !usados.has(x.id)) || de[de.length - 1]; }
@@ -257,7 +258,7 @@
     let n = 0;
     for (let i = siguiente; i < show.cues.length && n < 2; i++) {
       const c = show.cues[i];
-      if (c.tipo !== 'fundido' && lib.has(c.medio)) { enviar({ t: 'precargar', cue: paraMotor(c) }); n++; }
+      if (c.tipo === 'senal' || (c.tipo !== 'fundido' && lib.has(c.medio))) { enviar({ t: 'precargar', cue: paraMotor(c) }); n++; }
       if (c.seguir === 'no' && i > siguiente) break;
       if (c.seguir === 'no' && n) break;
     }
@@ -308,6 +309,12 @@
     if (c.tipo === 'fundido') {
       p.push(t('det_fundido', { s: +c.dur || 0 }) + (+c.nivel ? t('det_nivel', { n: +c.nivel }) : ''));
       p.push(textoObjetivo(c.objetivo));
+    } else if (c.tipo === 'senal') {
+      p.push(nombreTipo('senal'));
+      p.push(esc(nombreCamara(c.camara)));
+      if (show.superficies.length > 1) p.push('S' + c.superficie);
+      if (+c.fadeIn) p.push(t('entra', { s: +c.fadeIn }));
+      if (c.espejo) p.push('⇋');
     } else {
       const m = lib.get(c.medio);
       p.push(nombreTipo(c.tipo));
@@ -485,7 +492,31 @@
 
   // ---------- editor de cue ----------
   function opciones(lista, val) { return lista.map(([v, t]) => '<option value="' + esc(v) + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(t) + '</option>').join(''); }
-  function abrirEditor(id) { editId = id; renderEditor(); document.body.classList.add('editando'); }
+  function abrirEditor(id) {
+    editId = id; renderEditor(); document.body.classList.add('editando');
+    const c = cuePorId(id); if (c && c.tipo === 'senal' && !camaras.length) buscarCamaras(false);
+  }
+  // ---------- cámaras para los cues de señal ----------
+  let camaras = [];
+  function nombreCamara(id) {
+    if (!id) return t('cam_def');
+    if (id === 'user') return t('cam_user');
+    if (id === 'environment') return t('cam_env');
+    const k = camaras.find(x => x.id === id); return k ? k.nombre : t('cam_guardada');
+  }
+  async function buscarCamaras(pedir) {
+    const md = navigator.mediaDevices;
+    if (!md || !md.enumerateDevices) { if (pedir) aviso(t('cam_sin')); return; }
+    try {
+      // los nombres de las cámaras solo aparecen después de dar permiso
+      if (pedir) { const st = await md.getUserMedia({ video: true, audio: false }); st.getTracks().forEach(tr => tr.stop()); }
+      const lista = (await md.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      camaras = lista.filter(d => d.deviceId).map((d, i) => ({ id: d.deviceId, nombre: d.label || t('cam_n', { n: i + 1 }) }));
+      if (pedir) aviso(camaras.length ? t(camaras.length === 1 ? 'cam_encontrada1' : 'cam_encontradas', { n: camaras.length }) : t('cam_sin'));
+    } catch (e) { if (pedir) aviso(t(e && e.name === 'NotAllowedError' ? 'err_camara_permiso' : 'err_camara', { n: '' })); }
+    if (editId) renderEditor();
+    renderLista();
+  }
   function cerrarEditor() { editId = null; document.body.classList.remove('editando'); }
   function renderEditor() {
     const c = cuePorId(editId);
@@ -497,13 +528,19 @@
     h.push('<h2>' + esc(c.nombre || t('sin_nombre')) + '</h2>');
     h.push('<div class="fila2"><label class="campo"><span>' + t('ed_numero') + '</span><input data-k="n" type="text" maxlength="8" placeholder="' + (i + 1) + '" value="' + esc(c.n) + '"></label>' +
       '<label class="campo"><span>' + t('ed_nombre') + '</span><input data-k="nombre" type="text" maxlength="80" value="' + esc(c.nombre) + '"></label></div>');
-    if (c.tipo !== 'fundido') {
+    if (c.tipo === 'senal') {
+      const ops = [['', t('cam_def')], ['user', t('cam_user')], ['environment', t('cam_env')]].concat(camaras.map(k => [k.id, k.nombre]));
+      if (c.camara && !ops.some(o => o[0] === c.camara)) ops.push([c.camara, t('cam_guardada')]);
+      h.push('<label class="campo"><span>' + t('ed_camara') + '</span><select data-k="camara">' + opciones(ops, c.camara || '') + '</select></label>');
+      h.push('<div class="fila-acciones"><button type="button" class="pildora" data-ed="camaras">' + t('b_buscar_cam') + '</button></div>');
+    }
+    if (c.tipo !== 'fundido' && c.tipo !== 'senal') {
       const de = [...lib.values()].filter(m => m.tipo === c.tipo);
       h.push('<label class="campo"><span>' + t('ed_archivo') + '</span><select data-k="medio">' +
         (lib.has(c.medio) ? '' : '<option value="">' + t('ed_elegir') + '</option>') +
         opciones(de.map(m => [m.id, m.nombre]), c.medio) + '<option value="__nuevo">' + t('ed_agregar_archivo') + '</option></select></label>');
     }
-    if (c.tipo === 'video' || c.tipo === 'imagen') {
+    if (c.tipo === 'video' || c.tipo === 'imagen' || c.tipo === 'senal') {
       h.push('<div class="fila2"><label class="campo"><span>' + t('ed_superficie') + '</span><select data-k="superficie" data-tipo="num">' +
         opciones(show.superficies.map(s => [s.id, t('sup_n', { n: s.id })]), c.superficie) + '</select></label>' +
         '<label class="campo"><span>' + t('ed_encuadre') + '</span><select data-k="ajuste">' +
@@ -511,8 +548,9 @@
     }
     if (c.tipo !== 'fundido') {
       h.push('<div class="fila2"><label class="campo"><span>' + t('ed_entrada') + '</span><input data-k="fadeIn" data-tipo="num" type="number" min="0" max="60" step="0.5" value="' + (+c.fadeIn || 0) + '"></label>' +
-        (c.tipo === 'imagen' ? '<span></span>' : '<label class="check" style="margin-top:28px"><input data-k="loop" data-tipo="bool" type="checkbox"' + (c.loop ? ' checked' : '') + '> ' + t('ed_repetir') + '</label>') + '</div>');
+        (c.tipo === 'imagen' ? '<span></span>' : c.tipo === 'senal' ? '<label class="check" style="margin-top:28px"><input data-k="espejo" data-tipo="bool" type="checkbox"' + (c.espejo ? ' checked' : '') + '> ' + t('ed_espejo') + '</label>' : '<label class="check" style="margin-top:28px"><input data-k="loop" data-tipo="bool" type="checkbox"' + (c.loop ? ' checked' : '') + '> ' + t('ed_repetir') + '</label>') + '</div>');
     }
+    if (c.tipo === 'senal') h.push('<p class="nota">' + t('cam_nota') + '</p>');
     if (c.tipo === 'video') {
       h.push('<label class="check"><input data-k="sonido" data-tipo="bool" type="checkbox"' + (c.sonido ? ' checked' : '') + '> ' + t('ed_sonido') + '</label>');
       if (!c.loop) h.push('<div class="fila2"><label class="campo"><span>' + t('ed_al_terminar') + '</span><select data-k="alTerminar">' +
@@ -553,12 +591,13 @@
     if (k === 'volumen') { const vt = $('#volTxt'); if (vt) vt.textContent = Math.round(v * 100) + '%'; }
     if (k === 'nivel') { const nt = $('#nivTxt'), n = $('#nivNota'); if (nt) nt.textContent = v + '%'; if (n) n.textContent = v ? t('nivel_vivo', { n: v }) : t('nivel_cero'); }
     guardar(); renderLista(); renderSig(); actualizarProgreso();
-    if (show.cues.indexOf(c) === siguiente && (k === 'medio' || k === 'loop' || k === 'sonido')) precargarSiguiente();
-    if (e.type === 'change' && ['medio', 'loop', 'sonido', 'alTerminar', 'seguir', 'nombre'].includes(k)) renderEditor();
+    if (show.cues.indexOf(c) === siguiente && (k === 'medio' || k === 'loop' || k === 'sonido' || k === 'camara')) precargarSiguiente();
+    if (e.type === 'change' && ['medio', 'loop', 'sonido', 'alTerminar', 'seguir', 'nombre', 'camara'].includes(k)) renderEditor();
   }
   function accionEditor(a) {
     const c = cuePorId(editId); if (!c) return;
     const i = show.cues.indexOf(c);
+    if (a === 'camaras') { buscarCamaras(true); return; }
     if (a === 'cerrar') cerrarEditor();
     else if (a === 'probar') { despertar(); if (pausado) alternarPausa(); disparar(c); }
     else if (a === 'duplicar') { const d = Object.assign(paraMotor(c), { id: uid(), n: '' }); show.cues.splice(i + 1, 0, d); if (siguiente > i) siguiente++; editId = d.id; }
@@ -704,6 +743,74 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     aviso(t('exportado'));
   }
+  // ---------- proyecto empaquetado (.aqlite): el show y todos sus medios en un solo archivo ----------
+  // Formato: «AQLITE01» + largo del encabezado (4 bytes) + encabezado JSON + los archivos tal cual, uno tras otro.
+  // Sin base64 ni compresión: guardar es casi instantáneo aunque pese gigas, y al abrir solo se lee el encabezado.
+  const MAGIA = 'AQLITE01';
+  const nombreArchivo = () => (show.nombre || 'show').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'show';
+  async function guardarProyecto() {
+    const usados = new Set(show.cues.map(c => c.medio));
+    const meds = [...lib.values()].filter(m => usados.has(m.id));
+    for (const m of meds) show.nombresMedios[m.id] = m.nombre;
+    let pos = 0;
+    const indice = meds.map(m => { const r = { id: m.id, nombre: m.nombre, tipo: m.tipo, mime: m.blob.type || '', tam: m.blob.size, dur: m.dur || 0, w: m.w || 0, h: m.h || 0, inicio: pos, largo: m.blob.size }; pos += m.blob.size; return r; });
+    const enc = new TextEncoder().encode(JSON.stringify({ formato: 'aqlite-proyecto/1', app: 'aQLite ' + VERSION, guardado: new Date().toISOString(), show, medios: indice }));
+    const largo = new Uint8Array(4); new DataView(largo.buffer).setUint32(0, enc.length, true);
+    const blob = new Blob([MAGIA, largo, enc].concat(meds.map(m => m.blob)), { type: 'application/x-aqlite' });
+    const nombre = nombreArchivo() + '.aqlite';
+    const resumen = t('proyecto_guardado', { n: meds.length, mb: mb(blob.size) });
+    try {
+      if ('showSaveFilePicker' in window) {
+        const h = await window.showSaveFilePicker({ suggestedName: nombre, types: [{ description: 'aQLite', accept: { 'application/x-aqlite': ['.aqlite'] } }] });
+        const w = await h.createWritable(); await w.write(blob); await w.close();
+        aviso(resumen); return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    aviso(resumen);
+  }
+  async function esPaquete(f) {
+    try { return (await f.slice(0, 8).text()) === MAGIA; } catch (e) { return false; }
+  }
+  async function abrirProyecto(f) {
+    try {
+      const cab = new DataView(await f.slice(8, 12).arrayBuffer()).getUint32(0, true);
+      const d = JSON.parse(await f.slice(12, 12 + cab).text());
+      if (!d || d.formato !== 'aqlite-proyecto/1' || !d.show || !Array.isArray(d.show.cues)) throw new Error('formato');
+      if (show.cues.length && !confirm(t('conf_abrir'))) return;
+      enviar({ t: 'panico', seg: 0 }); cancelarTimers(); corriendo.clear();
+      const base = 12 + cab, mapa = {};
+      let n = 0;
+      for (const m of d.medios || []) {
+        aviso(t('abriendo', { n: ++n, de: d.medios.length }));
+        // si el mismo archivo ya está en este aparato, se reusa
+        const ya = [...lib.values()].find(x => x.nombre === m.nombre && x.tipo === m.tipo && (x.tam || x.blob.size) === m.tam);
+        if (ya) { mapa[m.id] = ya.id; continue; }
+        const id = lib.has(m.id) ? uid() : m.id;
+        const blob = new File([f.slice(base + m.inicio, base + m.inicio + m.largo, m.mime)], m.nombre, { type: m.mime });
+        const med = { id, nombre: m.nombre, tipo: m.tipo, blob, tam: m.tam, dur: m.dur || 0, w: m.w || 0, h: m.h || 0 };
+        lib.set(id, med); enviarMedio(med); mapa[m.id] = id;
+        if (!dbFalla) { try { await DB.poner(med); } catch (e) { dbFalla = true; aviso(t('sin_espacio')); } }
+      }
+      const n0 = showNuevo();
+      show = Object.assign(n0, d.show);
+      if (!Array.isArray(show.superficies) || !show.superficies.length) show.superficies = n0.superficies;
+      show.patron = show.patron || n0.patron;
+      show.nombresMedios = {};
+      for (const c of show.cues) if (c.medio && mapa[c.medio]) c.medio = mapa[c.medio];
+      for (const c of show.cues) { const m = lib.get(c.medio); if (m) show.nombresMedios[c.medio] = m.nombre; }
+      siguiente = 0; supSel = show.superficies[0].id;
+      guardar(); todo();
+      aviso(t('proyecto_abierto', { n: (d.medios || []).length }));
+    } catch (e) { aviso(t('no_es_show')); }
+  }
+  async function abrirArchivo(f) {
+    if (await esPaquete(f)) abrirProyecto(f); else importar(f);
+  }
+
   async function importar(f) {
     try {
       const s = JSON.parse(await f.text());
@@ -832,7 +939,7 @@
     const v = await videoEjemplo(6);
     if (v) {
       const ext = v.type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
-      const f = new File([v], 'senal.' + ext, { type: v.type });
+      const f = new File([v], 'media.' + ext, { type: v.type });
       const antes2 = new Set(lib.keys());
       await agregarArchivos([f]);
       const id = [...lib.keys()].find(k => !antes2.has(k));
@@ -953,7 +1060,14 @@
   $('#aAyuda').addEventListener('change', e => { pref.ayuda = e.target.checked; guardarPref(); });
   $('#bExportar').addEventListener('click', exportar);
   $('#bImportar').addEventListener('click', () => $('#archivoShow').click());
-  $('#archivoShow').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) importar(f); });
+  $$('[data-accion="abrir"]').forEach(b => b.addEventListener('click', () => $('#archivoShow').click()));
+  $$('[data-accion="guardar"]').forEach(b => b.addEventListener('click', guardarProyecto));
+  $('#archivoShow').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) abrirArchivo(f); });
+  // la app instalada en computadora puede abrir un .aqlite con doble clic
+  let archivosPendientes = [];
+  if ('launchQueue' in window) window.launchQueue.setConsumer(async p => {
+    for (const h of (p.files || [])) { const f = await h.getFile(); if (listo) abrirArchivo(f); else archivosPendientes.push(f); }
+  });
   $('#bNuevo').addEventListener('click', () => {
     if (!confirm(t('conf_nuevo'))) return;
     enviar({ t: 'panico', seg: 0 }); cancelarTimers(); corriendo.clear();
@@ -976,6 +1090,9 @@
   document.addEventListener('keydown', e => {
     const t = e.target, escribiendo = t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA');
     if (e.key === 'Escape') { if (editId) { cerrarEditor(); return; } if (funcion) { salirFuncion(); return; } detenerTodo(); return; }
+    // Ctrl/Cmd+S guarda el proyecto con medios; Ctrl/Cmd+O abre uno
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); guardarProyecto(); return; }
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 'o' || e.key === 'O')) { e.preventDefault(); $('#archivoShow').click(); return; }
     if (escribiendo || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code === 'Space') { e.preventDefault(); go(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); elegir(siguiente + 1); }
@@ -1022,6 +1139,7 @@
     listo = true;
     todo();
     renderInstalar();
+    for (const f of archivosPendientes.splice(0)) abrirArchivo(f);
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   }
   window.__aqlite = { get show() { return show; }, lib, go, detenerTodo, motor, version: VERSION };

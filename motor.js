@@ -56,6 +56,7 @@
   }
 
   const AJUSTE = { cubrir: 'cover', contener: 'contain', estirar: 'fill' };
+  const VISUAL = { video: 1, imagen: 1, senal: 1 }; // lo que se dibuja en una superficie
   const ESQ_DEF = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
   // un WAV de silencio, muy corto, para desbloquear los elementos con el primer toque
@@ -119,6 +120,7 @@
       this.prep = new Map();     // cueId → { e, medio }
       this.activos = new Map();  // run → registro
       this.grupo = { video: [], audio: [] };
+      this.senales = new Map(); // cámaras abiertas: clave → { stream, usos, cierre }
       this.ctx = null;
       this.pausado = false;
       this.guias = { on: false, sel: 0 };
@@ -199,9 +201,10 @@
       const el = e.el;
       try { el.pause(); } catch (err) {}
       el.onended = null; el.onerror = null;
+      if (el.srcObject) el.srcObject = null;
       el.removeAttribute('src');
       try { el.load(); } catch (err) {}
-      el.style.transition = 'none'; el.style.opacity = '0';
+      el.style.transition = 'none'; el.style.opacity = '0'; el.style.transform = '';
       if (el.parentNode) el.parentNode.removeChild(el);
       if (e.gain) { e.gain.gain.cancelScheduledValues(0); e.gain.gain.value = 0; }
     }
@@ -267,6 +270,7 @@
           case 'patron': this.patron(m); break;
           case 'guias': this.guias = { on: !!m.on, sel: m.sel || 0 }; this.dibujarGuias(); break;
           case 'desbloquear': this.desbloquear(); break;
+          case 'cerrarSenales': for (const [k, sn] of this.senales) { if (sn.stream) sn.stream.getTracks().forEach(tr => tr.stop()); this.senales.delete(k); } break;
         }
       } catch (err) {
         this.on({ t: 'error', run: m.run, texto: String(err && err.message || err) });
@@ -369,6 +373,8 @@
     }
 
     precargar(cue) {
+      // una señal se precarga abriendo la cámara: así el GO no espera a que encienda
+      if (cue && cue.tipo === 'senal') { this.abrirSenal(cue.camara, 30000).catch(() => {}); return; }
       if (!cue || !(cue.tipo === 'video' || cue.tipo === 'audio' || cue.tipo === 'imagen')) return;
       const p = this.prep.get(cue.id);
       if (p && p.medio === cue.medio) return;
@@ -400,17 +406,18 @@
 
     go(cue, run) {
       if (cue.tipo === 'fundido') return this.goFundido(cue, run);
-      const e = this.tomar(cue);
+      const e = cue.tipo === 'senal' ? this.tomarElem('video') : this.tomar(cue);
       if (!e) { this.on({ t: 'error', run, codigo: 'falta', n: cue.n || cue.nombre || '' }); this.on({ t: 'libre', run }); return; }
       const el = e.el;
       const fi = Math.max(0, +cue.fadeIn || 0);
       const a = { run, cue, e, tipo: cue.tipo, sup: null, inicio: performance.now(), saliendo: false, timers: [] };
       this.activos.set(run, a);
 
-      if (cue.tipo === 'video' || cue.tipo === 'imagen') {
+      if (VISUAL[cue.tipo]) {
         const s = this.sup.get(cue.superficie) || this.sup.get(this.orden[0]);
         a.sup = s.id;
         el.style.objectFit = AJUSTE[cue.ajuste] || 'cover';
+        el.style.transform = cue.tipo === 'senal' && cue.espejo ? 'scaleX(-1)' : '';
         el.style.transition = 'none';
         el.style.opacity = '0';
         s.el.appendChild(el);
@@ -429,6 +436,22 @@
 
       if (cue.tipo === 'imagen') {
         a.timers.push(setTimeout(() => this.fin(run), fi * 1000));
+        return;
+      }
+
+      if (cue.tipo === 'senal') {
+        // señal en vivo: sin sonido (evita la retroalimentación) y sin final
+        el.muted = true; el.defaultMuted = true; el.setAttribute('muted', '');
+        a.senal = cue.camara || '';
+        this.abrirSenal(a.senal).then(sn => {
+          if (!this.activos.has(run)) { this.soltarSenal(a.senal); return; }
+          sn.usos.add(run);
+          el.srcObject = sn.stream;
+          if (!this.pausado) el.play().catch(() => {});
+        }).catch(err => {
+          const n = err && err.name;
+          this.on({ t: 'error', run, codigo: n === 'NotAllowedError' || n === 'SecurityError' ? 'camara_permiso' : 'camara', n: cue.n || cue.nombre || '' });
+        });
         return;
       }
 
@@ -464,7 +487,7 @@
       const k = Math.max(0, Math.min(1, (+cue.nivel || 0) / 100));
       for (const [r, a] of this.activos) {
         if (r === run || a.tipo === 'fundido' || a.saliendo) continue;
-        const visual = a.tipo === 'video' || a.tipo === 'imagen';
+        const visual = !!VISUAL[a.tipo];
         const sonoro = a.tipo === 'audio' || (a.tipo === 'video' && !!a.cue.sonido);
         let img = false, son = false;
         if (obj === 'todo' || (obj.indexOf('cue:') === 0 && a.cue.id === obj.slice(4))) { img = visual; son = sonoro; }
@@ -526,7 +549,7 @@
       a.saliendo = true;
       seg = Math.max(0, +seg || 0);
       const el = a.e.el;
-      if (a.tipo === 'video' || a.tipo === 'imagen') {
+      if (VISUAL[a.tipo]) {
         const actual = getComputedStyle(el).opacity;
         el.style.transition = 'none';
         el.style.opacity = actual;
@@ -536,8 +559,45 @@
         const s = this.sup.get(a.sup);
         if (s && s.capa === run) s.capa = null;
       }
-      if (a.e.tipo !== 'imagen' && (a.tipo === 'audio' || a.cue.sonido)) this.rampa(a.e, null, 0, seg);
+      if (a.e.tipo !== 'imagen' && a.tipo !== 'senal' && (a.tipo === 'audio' || a.cue.sonido)) this.rampa(a.e, null, 0, seg);
       a.timers.push(setTimeout(() => this.liberar(run), seg * 1000 + 60));
+    }
+
+    // ---------- señales: cámaras del teléfono, USB o capturadoras ----------
+    restricciones(clave) {
+      const v = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+      if (clave === 'user' || clave === 'environment') v.facingMode = { ideal: clave };
+      else if (clave) v.deviceId = { exact: clave };
+      return { video: v, audio: false };
+    }
+    abrirSenal(clave, reservaMs) {
+      clave = clave || '';
+      let sn = this.senales.get(clave);
+      if (!sn) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('sin cámara'));
+        sn = { stream: null, usos: new Set(), cierre: 0, abriendo: null };
+        sn.abriendo = navigator.mediaDevices.getUserMedia(this.restricciones(clave)).then(st => {
+          sn.stream = st;
+          // si la cámara se desconecta, se avisa una vez
+          st.getVideoTracks().forEach(tr => { tr.onended = () => { if (this.senales.get(clave) === sn) { this.senales.delete(clave); this.on({ t: 'error', codigo: 'camara', n: '' }); } }; });
+          return sn;
+        }).catch(err => { this.senales.delete(clave); throw err; });
+        this.senales.set(clave, sn);
+      }
+      clearTimeout(sn.cierre);
+      if (reservaMs) sn.cierre = setTimeout(() => this.soltarSenal(clave), reservaMs);
+      return sn.stream ? Promise.resolve(sn) : sn.abriendo;
+    }
+    // apaga la cámara cuando ya nadie la usa (con un margen para reusarla entre cues)
+    soltarSenal(clave) {
+      const sn = this.senales.get(clave || '');
+      if (!sn || sn.usos.size) return;
+      clearTimeout(sn.cierre);
+      sn.cierre = setTimeout(() => {
+        if (sn.usos.size) return;
+        if (sn.stream) sn.stream.getTracks().forEach(tr => tr.stop());
+        if (this.senales.get(clave || '') === sn) this.senales.delete(clave || '');
+      }, 3000);
     }
 
     liberar(run) {
@@ -549,6 +609,7 @@
         if (a.e.tipo === 'imagen') { a.e.el.remove(); a.e.el.removeAttribute('src'); }
         else { clearInterval(a.e._vol); this.devolverElem(a.e); }
       }
+      if (a.senal != null) { const sn = this.senales.get(a.senal); if (sn) sn.usos.delete(run); this.soltarSenal(a.senal); }
       const s = a.sup != null && this.sup.get(a.sup);
       if (s && s.capa === run) s.capa = null;
       this.on({ t: 'libre', run });

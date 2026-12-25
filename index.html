@@ -15,23 +15,23 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="aQLite">
-<meta name="description" content="aQLite: cues de audio y video, fundidos y mapeo en tu teléfono. Gratis, software libre y sin internet. Edición para Espacio Resonancias.">
+<meta name="description" content="aQLite: tu teléfono es la cabina. Micro media server y show control para móviles y web, para hacer prototipos y enseñar narrativa escénica. Gratis, libre y sin internet. Edición para Espacio Resonancias.">
 <title>aQLite · Resonancias</title>
 <!-- tarjeta para compartir: herramientas/empaquetar.py cambia esta URL por la de tu hosting -->
 <link rel="canonical" href="https://loquellega.github.io/aQLite/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Espacio Resonancias">
-<meta property="og:title" content="aQLite · cues, fundidos y mapeo en tu teléfono">
-<meta property="og:description" content="Una herramienta gratuita de Espacio Resonancias para armar secuencias de audio y video sobre un videoproyector desde el navegador del teléfono.">
+<meta property="og:title" content="aQLite · tu teléfono es la cabina">
+<meta property="og:description" content="Micro media server y show control para móviles y web: cues de audio, video y señal en vivo, fundidos y mapeo, para hacer prototipos y enseñar narrativa escénica. Una herramienta gratuita de Espacio Resonancias.">
 <meta property="og:url" content="https://loquellega.github.io/aQLite/">
 <meta property="og:image" content="https://loquellega.github.io/aQLite/tarjeta-redes.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="aQLite: cues de audio y video, fundidos y mapeo en tu teléfono">
+<meta property="og:image:alt" content="aQLite: tu teléfono es la cabina">
 <meta property="og:locale" content="es_MX">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="aQLite · cues, fundidos y mapeo en tu teléfono">
-<meta name="twitter:description" content="Gratis, software libre y sin internet. Edición para Espacio Resonancias.">
+<meta name="twitter:title" content="aQLite · tu teléfono es la cabina">
+<meta name="twitter:description" content="Micro media server y show control para móviles y web. Gratis, software libre y sin internet. Edición para Espacio Resonancias.">
 <meta name="twitter:image" content="https://loquellega.github.io/aQLite/tarjeta-redes.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -84,7 +84,7 @@
       <ol class="cues" id="listaCues"></ol>
       <div class="vacio" id="cuesVacio">
         <p class="rotulo" data-i18n="r_empezar">// para empezar</p>
-        <p data-i18n="empezar_txt">Agrega tus videos, imágenes y audios en <b>medios</b>, o carga el ejemplo para jugar de inmediato.</p>
+        <p data-i18n="empezar_txt">Tu teléfono es la cabina. Agrega tus videos, imágenes y audios en <b>medios</b>, suma una <b>señal</b> en vivo de la cámara, o carga el ejemplo para jugar de inmediato.</p>
         <button type="button" class="pildora negra" data-accion="ejemplo" data-i18n="b_ejemplo">cargar ejemplo</button>
         <p class="nota" data-i18n="aviso_corto">Herramienta experimental en proceso de creación: úsala bajo tu propio riesgo y ensaya antes de una función. Más en <b>ajustes</b>.</p>
       </div>
@@ -93,6 +93,7 @@
         <button type="button" class="pildora" data-nuevo="video" data-i18n="n_video">+ video</button>
         <button type="button" class="pildora" data-nuevo="imagen" data-i18n="n_imagen">+ imagen</button>
         <button type="button" class="pildora" data-nuevo="audio" data-i18n="n_audio">+ audio</button>
+        <button type="button" class="pildora" data-nuevo="senal" data-i18n="n_senal_b">+ señal</button>
         <button type="button" class="pildora" data-nuevo="fundir-audio" data-i18n="n_fundir_audio_b">+ fundir audio</button>
         <button type="button" class="pildora" data-nuevo="fundir-video" data-i18n="n_fundir_video_b">+ fundir video</button>
         <button type="button" class="pildora" data-nuevo="fundido" data-i18n="n_fundir_todo_b">+ fundir todo</button>
@@ -103,6 +104,12 @@
       <div class="fila-acciones">
         <button type="button" class="pildora negra" id="bAgregarMedios" data-i18n="b_agregar_medios">agregar archivos</button>
         <span class="gris" id="espacio"></span>
+      </div>
+      <div class="tarjeta">
+        <p class="rotulo" data-i18n="r_proyecto">// proyecto</p>
+        <p class="nota" data-i18n="proyecto_nota">Guarda el show con todos sus videos, imágenes y audios en un solo archivo .aqlite para llevarlo a otro aparato o a la función. Ctrl/Cmd+S guarda y Ctrl/Cmd+O abre.</p>
+        <button type="button" class="pildora negra" data-accion="guardar" data-i18n="b_guardar_proy">guardar proyecto con medios (.aqlite)</button>
+        <button type="button" class="pildora" data-accion="abrir" data-i18n="b_abrir_proy">abrir proyecto</button>
       </div>
       <p class="nota" data-i18n="nota_medios">Los archivos se quedan en este navegador; nada se sube a internet. Para el teléfono funcionan mejor videos H.264 (.mp4) de 720p.</p>
       <ul class="medios" id="listaMedios"></ul>
@@ -148,8 +155,9 @@
       <label class="check"><input type="checkbox" id="aSala"><span data-i18n="a_sala"> Interfaz oscura de bajo contraste (para trabajar en la sala)</span></label>
       <label class="check"><input type="checkbox" id="aAyuda"><span data-i18n="a_ayuda"> Mostrar la ayuda de gestos al entrar en función</span></label>
       <div class="fila-acciones">
-        <button type="button" class="pildora" id="bExportar" data-i18n="b_exportar">exportar show ↓</button>
-        <button type="button" class="pildora" id="bImportar" data-i18n="b_importar">importar show</button>
+        <button type="button" class="pildora negra" data-accion="guardar" data-i18n="b_guardar_proy">guardar proyecto con medios (.aqlite)</button>
+        <button type="button" class="pildora" id="bImportar" data-i18n="b_importar">abrir proyecto (.aqlite o .json)</button>
+        <button type="button" class="pildora" id="bExportar" data-i18n="b_exportar">exportar solo la lista (.json)</button>
         <button type="button" class="pildora" data-accion="ejemplo" data-i18n="b_ejemplo">cargar ejemplo</button>
         <button type="button" class="pildora" id="bNuevo" data-i18n="b_nuevo">show nuevo</button>
         <button type="button" class="pildora" id="bLimpiar" data-i18n="b_limpiar">borrar medios sin usar</button>
@@ -165,11 +173,11 @@
         <p class="rotulo" data-i18n="r_uso">// cómo se usa</p>
         <p data-i18n="uso_tel"><b>En el teléfono:</b> conecta el teléfono al proyector con su adaptador HDMI (o duplica la pantalla por AirPlay), gíralo en horizontal y pulsa <b>función</b>. La vista ocupa toda la pantalla: un toque es GO, dos dedos funden todo, mantener presionado regresa a la lista. Instálala en la pantalla de inicio para que no aparezcan las barras del navegador.</p>
         <p data-i18n="uso_pc"><b>En la computadora:</b> pulsa <b>salida ↗</b>, haz clic en la ventana nueva, arrástrala al proyector y ponla en pantalla completa (F). La barra espaciadora es GO y Esc detiene todo.</p>
-        <p data-i18n="uso_teclas"><b>Teclas:</b> espacio GO · Esc detener todo · ↑ ↓ elegir el siguiente · P pausa.</p>
+        <p data-i18n="uso_teclas"><b>Teclas:</b> espacio GO · Esc detener todo · ↑ ↓ elegir el siguiente · P pausa · Ctrl/Cmd+S guardar proyecto · Ctrl/Cmd+O abrir.</p>
       </div>
       <details class="tarjeta plegable">
         <summary><span class="rotulo" data-i18n="r_sirve">// para qué sirve</span></summary>
-        <p data-i18n="sirve_1">aQLite es primero un juguete para aprender: arma una lista de cues, dispara con GO, prueba fundidos, encadena secuencias y mapea superficies sobre un proyector, todo desde el teléfono.</p>
+        <p data-i18n="sirve_1">aQLite convierte tu teléfono en una cabina: un micro media server y show control, basado en web, para hacer prototipos y aprender a construir la narrativa de un evento escénico. Es una herramienta didáctica: decidir cuándo entra cada imagen, cada sonido y cada señal en vivo, y qué los encadena, es también una forma de reflexionar sobre cómo se cuenta una historia en escena.</p>
         <ul>
           <li data-i18n="sirve_a"><b>Aprender y enseñar</b> la lógica de una función multimedia en talleres y clases.</li>
           <li data-i18n="sirve_b"><b>Bocetar y ensayar:</b> probar una idea de proyección en el espacio real antes de montarla con el equipo definitivo.</li>
@@ -196,7 +204,7 @@
       </details>
       <div class="tarjeta creditos" id="creditos">
         <p class="rotulo" data-i18n="r_acerca">// acerca de</p>
-        <p data-i18n="acerca_txt"><b>aQLite</b> <span id="version"></span> · edición para Espacio Resonancias. Una versión ligera de aurigaQ para jugar con cues, fundidos y mapeo, resultado de más de una década y media de investigación en multimedia escénica.</p>
+        <p data-i18n="acerca_txt"><b>aQLite</b> <span id="version"></span> · edición para Espacio Resonancias. Tu teléfono es la cabina: un micro media server y show control para móviles y navegador, versión ligera de aurigaQ y resultado de más de una década y media de investigación en multimedia escénica.</p>
         <p data-i18n="creditos">Diseño, investigación y desarrollo: Héctor Cruz Juárez — <a href="https://hectorcruz.com.mx" target="_blank" rel="noopener">https://hectorcruz.com.mx</a><br>Colección Alchemy of Meaning.</p>
         <p class="gris" data-i18n="licencia">Software libre GPL-3.0 · <a href="https://github.com/loquellega/aQLite" target="_blank" rel="noopener">código en GitHub ↗</a></p>
       </div>
@@ -208,7 +216,7 @@
 <aside class="hoja" id="hoja" aria-label="Editar cue" data-i18n-aria-label="al_editar"></aside>
 <div class="aviso" id="aviso" role="status"></div>
 <input type="file" id="archivos" accept="video/*,audio/*,image/*" multiple hidden>
-<input type="file" id="archivoShow" accept=".json,.aqlite,application/json" hidden>
+<input type="file" id="archivoShow" accept=".aqlite,.json,application/json,application/x-aqlite,application/octet-stream" hidden>
 
 <script src="i18n.js"></script>
 <script src="motor.js"></script>

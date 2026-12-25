@@ -70,12 +70,12 @@ def tarjeta(url):
     tw = d.textlength('AQLITE', font=tit)
     d.rectangle([58 + tw + 10, 132, 58 + tw + 16, 222], fill=NEGRO)
     sub = fuente(SANS, 36)
-    y = 262
-    for linea in ['Cues de audio y video,', 'fundidos y mapeo', 'en tu teléfono.']:
+    y = 250
+    for linea in ['Tu teléfono es la cabina.', 'Micro media server', 'y show control.']:
         d.text((64, y), linea, font=sub, fill=NEGRO)
         y += 46
     det = fuente(SANS, 22)
-    d.text((64, 420), 'Gratis · software libre · funciona sin internet', font=det, fill=NEGRO)
+    d.text((64, 412), 'Prototipos y narrativa escénica · gratis · libre', font=det, fill=NEGRO)
     # barra inferior
     d.rectangle([m, H - m - 70, W - m, H - m], fill=NEGRO)
     bar = fuente(MONO, 22)
